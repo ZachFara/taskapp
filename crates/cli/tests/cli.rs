@@ -781,6 +781,43 @@ fn issue_list_filters_by_names_and_prints_names() {
 }
 
 #[test]
+fn issue_list_open_leaves_out_completed_and_canceled() {
+    let (_d, db) = fresh();
+    run_json(&db, &["project", "create", "cairn", "Cairn"]);
+    for (title, status) in [
+        ("Todo one", "Todo"),
+        ("Done one", "Done"),
+        ("Dropped", "Canceled"),
+    ] {
+        run_json(
+            &db,
+            &[
+                "issue",
+                "create",
+                title,
+                "--project",
+                "Cairn",
+                "--status",
+                status,
+            ],
+        );
+    }
+    let titles = |rows: Value| -> Vec<String> {
+        rows.as_array()
+            .expect("array")
+            .iter()
+            .map(|r| r["title"].as_str().expect("title").to_string())
+            .collect()
+    };
+    assert_eq!(
+        titles(run_json(&db, &["issue", "list", "--open"])),
+        ["Todo one"]
+    );
+    let done = run_json(&db, &["issue", "list", "--open", "--status", "Done"]);
+    assert_eq!(titles(done), Vec::<String>::new());
+}
+
+#[test]
 fn issue_get_prints_names_and_keeps_ids() {
     let (_d, db) = fresh();
     run_json(&db, &["project", "create", "cairn", "Cairn"]);

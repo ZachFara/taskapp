@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 use taskapp_core::{
-    Db, Error, Issue, LabelId, ProjectId, Result, StatusId, ViewDef, issues, labels, projects,
-    statuses, views,
+    Db, Error, Issue, LabelId, ProjectId, Result, StatusCategory, StatusId, ViewDef, issues,
+    labels, projects, statuses, views,
 };
 
 use crate::references;
@@ -23,6 +23,9 @@ pub struct ListArgs {
     /// Leave out these statuses, such as Done,Canceled,Someday.
     #[arg(long, value_delimiter = ',')]
     not_status: Vec<String>,
+    /// Leave out every status in the completed or canceled category, whatever it is named.
+    #[arg(long)]
+    open: bool,
     /// urgent, high, medium, low, none or 0-4; repeat or separate with commas.
     #[arg(long, value_delimiter = ',')]
     priority: Vec<String>,
@@ -79,6 +82,16 @@ async fn filter(db: &Db, args: &ListArgs) -> Result<Value> {
             "NotIn",
             &status_ids(db, &args.not_status).await?,
         ));
+    }
+    if args.open {
+        let closed = statuses::list(db).await?.into_iter().filter(|s| {
+            matches!(
+                s.category,
+                StatusCategory::Completed | StatusCategory::Canceled
+            )
+        });
+        let ids: Vec<i64> = closed.map(|s| s.id.0).collect();
+        parts.push(cond("Status", "NotIn", &ids));
     }
     if !args.priority.is_empty() {
         let ids = args
