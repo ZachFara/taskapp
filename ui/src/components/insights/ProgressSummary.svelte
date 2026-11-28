@@ -3,23 +3,23 @@
   import ProgressChart from '../charts/ProgressChart.svelte';
   import type { Day } from '../charts/geometry';
   import Button from '../../ui/Button.svelte';
-  import { chartsOn, defaultMeasure, formatFor, unitOf } from './estimation';
+  import { chartsOn, formatFor, unitOf } from './estimation';
   import type { Measure } from './insightsApi';
   import { progressToToday, today, trim } from './series';
 
   // The project hero's progress: a compact burn-up when the history has a shape, otherwise the plain bar.
-  // `progress` is [done, total] issues, so the bar and the figure keep working without any history.
+  // `progress` is [done, total] issues, so the bar and the figure keep working without any history. The chart counts
+  // issues too, so it matches the figure above it; the Insights page is where another measure is picked.
   let { projectId, progress }: { projectId: number; progress: [number, number] } = $props();
 
   let days = $state<Day[]>([]);
-  let measure = $state<Measure>('count');
+  const measure: Measure = 'count';
   let now = $state('');
   const pct = $derived(progress[1] ? (progress[0] / progress[1]) * 100 : 0);
   const charted = $derived(days.length >= 2 && days.some((d) => d.scope > 0));
 
   onMount(async () => {
     if (!(await chartsOn())) return;
-    measure = await defaultMeasure();
     now = await today();
     const p = await progressToToday({ Project: projectId }, measure, 'auto', now);
     days = p ? trim(p.days) : [];

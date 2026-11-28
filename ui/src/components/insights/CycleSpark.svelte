@@ -1,17 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Sparkline from '../charts/Sparkline.svelte';
-  import { defaultMeasure } from './estimation';
+  import type { Day } from '../charts/geometry';
   import { insightsApi } from './insightsApi';
 
-  // What one past cycle completed, day by day, as a word-sized line on its row.
+  // One past cycle's burn-up, day by day, as a word-sized chart on its row.
   let { cycleId, name }: { cycleId: number; name: string } = $props();
-  let values = $state<number[]>([]);
+  let days = $state<Day[]>([]);
 
   onMount(async () => {
-    const p = await insightsApi.progress({ Cycle: cycleId }, await defaultMeasure());
-    values = p?.days.map((d) => d.completed) ?? [];
+    const p = await insightsApi.progress({ Cycle: cycleId }, 'count');
+    days = p?.days ?? [];
   });
 </script>
 
-<Sparkline {values} label={`${name}: completed over time`} />
+<Sparkline {days} label={`${name}: scope and completed over time`} />

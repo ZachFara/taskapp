@@ -27,7 +27,7 @@
 {:else if field.Fixed === 'Label'}
   <span class="t">{#each ctx.labels.filter((l) => p.label_ids.includes(l.id)) as l (l.id)}<Pill color={l.color}>{l.name}</Pill>{/each}</span>
 {:else if field.Fixed === 'Progress'}
-  <span class="t"><span class="meter" role="img" aria-label={`${row.issue_done} of ${row.issue_total} done`}><span class="fill" style:width={`${percent(row)}%`}></span></span><span class="m">{row.issue_done} of {row.issue_total}</span></span>
+  <span class="t"><ProjectProgressSpark projectId={p.id} name={p.name} pct={percent(row)} /><span class="m">{row.issue_done} of {row.issue_total}</span></span>
 {:else if field.Fixed === 'ProgressChart'}
   <ProjectProgressSpark projectId={p.id} name={p.name} pct={percent(row)} />
 {:else if field.Fixed === 'IssueCount'}
@@ -50,6 +50,4 @@
   .t { display: inline-flex; align-items: center; gap: var(--s-3); min-width: 0; flex-wrap: wrap; }
   .m { color: var(--muted); }
   .n { font-variant-numeric: tabular-nums; }
-  .meter { display: block; width: 96px; height: 6px; border-radius: var(--r-round); background: var(--active); overflow: hidden; }
-  .fill { display: block; height: 100%; background: var(--accent); }
 </style>

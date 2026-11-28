@@ -66,12 +66,8 @@ describe('project list', () => {
 describe('progress chart field', () => {
   const days = [0, 1, 2].map((i) => ({ date: `2026-12-0${i + 1}`, scope: 4, started: 0, completed: i }));
   afterEach(() => insightsApi.setSource(null));
-  it('is off by default and draws percent plus scope and completed lines when shown', async () => {
+  it('draws percent plus scope and completed lines', async () => {
     insightsApi.setSource({ progress: async () => ({ days, measure: 'count', from: '', to: '' }), velocity: async () => [] });
-    await show(ProjectListView, 'List');
-    expect(document.querySelector('.pspark')).toBeNull();
-    unmount(live!);
-    document.body.innerHTML = '';
     await show(ProjectListView, 'List', { columns: [{ Fixed: 'ProgressChart' }] });
     await vi.waitFor(() => expect(document.querySelector('.pspark path.completed')).not.toBeNull());
     expect(document.querySelector('.pspark path.scope')).not.toBeNull();

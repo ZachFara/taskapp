@@ -141,7 +141,7 @@ describe('CyclesPage', () => {
     const t = await open();
     t.querySelector<HTMLElement>('[data-group=past] [role=button], [data-group=past] button')!.click();
     await wait();
-    await vi.waitFor(() => expect(t.querySelector('[data-group=past] svg path.spark')).not.toBeNull());
+    await vi.waitFor(() => expect(t.querySelector('[data-group=past] svg path.completed')).not.toBeNull());
     expect(t.querySelector('[data-velocity] rect.bar')).not.toBeNull();
   });
   it('takes the velocity bars from the insights api, one cycle scope each', async () => {
@@ -157,6 +157,6 @@ describe('CyclesPage', () => {
   });
   it('draws no chart when progress charts are off', async () => {
     const t = await open(true);
-    expect(t.querySelector('path.scope, path.spark, [data-velocity]')).toBeNull();
+    expect(t.querySelector('path.scope, path.completed, [data-velocity]')).toBeNull();
   });
 });

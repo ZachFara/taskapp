@@ -25,6 +25,7 @@
   import StatusGlyph from '../ui/StatusGlyph.svelte';
   import TextInput from '../ui/TextInput.svelte';
   import ProjectStatusPicker from './project/ProjectStatusPicker.svelte';
+  import ProjectProgressSpark from './insights/ProjectProgressSpark.svelte';
 
   type Row = Project & { done: number; total: number };
   let rows = $state<Row[]>([]);
@@ -152,7 +153,7 @@
               <td><span class="cell"><PriorityGlyph level={priorityGlyph(p.priority)} />{p.priority ? PRIORITIES[p.priority] : ''}</span></td>
               <td><span class="cell">{#each labels.filter((l) => p.label_ids.includes(l.id)) as l (l.id)}<Pill color={l.color}>{l.name}</Pill>{/each}</span></td>
               <td>
-                <span class="prog"><span class="meter" aria-label={`${p.done} of ${p.total} done`}><span class="fill" style:width={`${p.total ? (p.done / p.total) * 100 : 0}%`}></span></span><span class="muted">{p.done} of {p.total}</span></span>
+                <span class="prog"><ProjectProgressSpark projectId={p.id} name={p.name} pct={p.total ? Math.round((p.done / p.total) * 100) : 0} /><span class="muted">{p.done} of {p.total}</span></span>
               </td>
               <td class="muted">{p.target_date ? dayText(p.target_date) : 'No target'}</td>
               {#each propCols as d (d.key)}<td class="muted">{shown(p.properties[d.key])}</td>{/each}
@@ -200,6 +201,4 @@
   .fold td { color: var(--muted); font-weight: 600; background: var(--band-1); }
   .none { padding: var(--s-6) var(--s-4); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .meter { display: block; width: 160px; height: 6px; border-radius: var(--r-round); background: var(--active); overflow: hidden; }
-  .fill { display: block; height: 100%; background: var(--accent); }
 </style>

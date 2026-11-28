@@ -315,12 +315,12 @@ describe('Sidebar icons', () => {
 
   it('shows a sparkline on each project row only when the setting is on', async () => {
     await open();
-    expect(document.querySelector('[aria-label="Projects"] path.spark')).toBeNull();
+    expect(document.querySelector('[aria-label="Projects"] .spark')).toBeNull();
     unmount(app);
     const on = createMockApi(seed);
     await on.settings.set('sidebar_sparklines', true);
     await open(on);
-    expect(document.querySelectorAll('[aria-label="Projects"] path.spark')).toHaveLength(fixtures.projects.length);
+    expect(document.querySelectorAll('[aria-label="Projects"] .spark')).toHaveLength(fixtures.projects.length);
   });
 });
 
