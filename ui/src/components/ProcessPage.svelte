@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
-  import type { InboxChoice, Issue, IssuePatch, Project } from '../lib/bindings';
+  import type { Comment, InboxChoice, Issue, IssuePatch, Project } from '../lib/bindings';
   import { navigate } from '../app/routes';
   import Button from '../ui/Button.svelte';
   import Checkbox from '../ui/Checkbox.svelte';
@@ -9,10 +9,11 @@
   import PageHeader from '../ui/PageHeader.svelte';
   import Select from '../ui/Select.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import TextArea from '../ui/TextArea.svelte';
   import TextInput from '../ui/TextInput.svelte';
   import Description from './detail/Description.svelte';
 
-  type Mode = 'delegate' | 'defer' | 'schedule' | 'next' | null;
+  type Mode = 'delegate' | 'defer' | 'schedule' | 'next' | 'backlog' | 'project' | 'comment' | null;
   // The Inbox as it was when the page opened, oldest first. A processed issue stays in the list (as `gone`) so
   // "12 of 74" keeps its meaning and Back and Skip walk the same order.
   let order = $state<Issue[]>([]);
@@ -22,6 +23,9 @@
   let error = $state('');
   let mode = $state<Mode>(null);
   let note = $state('');
+  let remark = $state('');
+  // Comments on the shown issue, so an added one is visible at once.
+  let remarks = $state<Comment[]>([]);
   let until = $state('');
   let time = $state('');
   let projectId = $state('');
@@ -60,6 +64,9 @@
     title = current?.title ?? '';
     mode = null;
     editingDescription = false;
+    const id = current?.id;
+    remarks = [];
+    if (id !== undefined) api.comments.list(id).then((l) => current?.id === id && (remarks = l), () => {});
   });
 
   const move = (to: number | null) => to === null ? (at = order.length) : (at = to);
@@ -81,13 +88,26 @@
   const open = (m: Exclude<Mode, null>) => {
     if (!current) return;
     mode = mode === m ? null : m;
+    if (m === 'project') projectId = current.project_id ? String(current.project_id) : '';
     if ((m === 'defer' || m === 'schedule') && !until) until = iso(1);
   };
+  async function stay(f: () => Promise<unknown>) {
+    try {
+      await f();
+      error = '';
+      mode = null;
+    } catch (e) {
+      error = (e as { message?: string }).message ?? String(e);
+    }
+  }
   const confirm = (e: Event) => {
     e.preventDefault();
     if (mode === 'delegate') void run({ Delegate: { note } }).then(() => (note = ''));
     else if (mode === 'defer') void run({ Defer: { until } });
     else if (mode === 'schedule') void run({ Schedule: { date: until, time: time || null } }).then(() => (time = ''));
+    else if (mode === 'backlog') void run({ Backlog: { project: projectId ? Number(projectId) : null } });
+    else if (mode === 'project') void stay(async () => { order[at] = await api.issues.update(current!.id, { project_id: projectId ? Number(projectId) : null }); });
+    else if (mode === 'comment') void stay(async () => { remarks = [...remarks, await api.comments.addComment(current!.id, remark.trim())]; remark = ''; });
     else if (mode === 'next') void run({ Next: { project: projectId ? Number(projectId) : null, as_next_action: asNext && !!projectId } });
   };
 
@@ -117,6 +137,9 @@
       'process.defer': () => open('defer'),
       'process.schedule': () => open('schedule'),
       'process.next': () => open('next'),
+      'process.backlog': () => open('backlog'),
+      'process.project': () => open('project'),
+      'process.comment': () => open('comment'),
       'process.someday': () => void run('Someday'),
       'process.trash': () => void run('Trash'),
       'process.skip': skip,
@@ -157,7 +180,10 @@
         <Button icon="clock" kbd="z" aria-pressed={mode === 'defer'} onclick={() => open('defer')}>Defer</Button>
         <Button icon="calendar" kbd="v" aria-pressed={mode === 'schedule'} onclick={() => open('schedule')}>Schedule</Button>
         <Button icon="arrow-right" kbd="n" aria-pressed={mode === 'next'} onclick={() => open('next')}>Next</Button>
+        <Button icon="archive" kbd="i" aria-pressed={mode === 'backlog'} onclick={() => open('backlog')}>Backlog</Button>
         <Button icon="star" kbd="b" onclick={() => run('Someday')}>Someday</Button>
+        <Button icon="project" kbd="shift+a" aria-pressed={mode === 'project'} onclick={() => open('project')}>Project</Button>
+        <Button icon="chat" kbd="shift+m" aria-pressed={mode === 'comment'} onclick={() => open('comment')}>Comment</Button>
         <Button variant="danger" icon="trash" kbd="q" onclick={() => run('Trash')}>Trash</Button>
       </div>
 
@@ -176,13 +202,26 @@
             <TextInput label="Due on" type="date" bind:value={until} />
             <TextInput label="At (optional)" type="time" bind:value={time} />
             <Button type="submit" variant="primary" disabled={!until}>Schedule</Button>
+          {:else if mode === 'comment'}
+            <TextArea label="Comment" rows={3} bind:value={remark} />
+            <Button type="submit" variant="primary" disabled={!remark.trim()}>Add comment</Button>
           {:else}
             <Select label="Project" placeholder="No project" bind:value={projectId} items={[{ value: '', label: 'No project' }, ...projects.map((p) => ({ value: String(p.id), label: p.name }))]} />
-            <label class="also"><Checkbox label="Also make it the project's next action" disabled={!projectId} bind:checked={asNext} /><span>Also make it the project's next action</span></label>
-            <Button type="submit" variant="primary">Move to Next</Button>
+            {#if mode === 'next'}
+              <label class="also"><Checkbox label="Also make it the project's next action" disabled={!projectId} bind:checked={asNext} /><span>Also make it the project's next action</span></label>
+              <Button type="submit" variant="primary">Move to Next</Button>
+            {:else}
+              <Button type="submit" variant="primary">{mode === 'backlog' ? 'Move to Backlog' : 'Set project'}</Button>
+            {/if}
           {/if}
           <Button onclick={() => (mode = null)}>Cancel</Button>
         </form>
+      {/if}
+
+      {#if remarks.length}
+        <ul class="remarks" aria-label="Comments">
+          {#each remarks as c (c.id)}<li>{c.body}</li>{/each}
+        </ul>
       {/if}
 
       <div class="nav">
@@ -209,6 +248,8 @@
   .choices, .ask, .nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
   .ask :global(.field) { flex: 1 1 220px; width: auto; }
   .also { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--muted); font-size: var(--fs-sm); }
+  .remarks { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); color: var(--muted); font-size: var(--fs-sm); }
+  .remarks li { white-space: pre-wrap; padding-left: var(--s-4); border-left: 2px solid var(--border); }
   .nav { justify-content: space-between; border-top: 1px solid var(--border); padding-top: var(--s-5); }
   .error { color: var(--warning); margin: 0; }
 </style>

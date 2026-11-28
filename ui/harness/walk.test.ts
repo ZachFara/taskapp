@@ -470,6 +470,24 @@ describe('walk', { timeout: 20_000 }, () => {
     await page.getByRole('button', { name: 'Next week' }).click();
     await page.locator('form button[type=submit]').click();
     await pw(page.getByRole('alert')).toHaveCount(0);
+    // Comment: typed, added, shown under the issue, and the page stays on it.
+    const staying = await title.inputValue();
+    await page.getByRole('button', { name: /^Comment/ }).click();
+    await page.getByRole('textbox', { name: 'Comment' }).fill('walk remark');
+    await page.getByRole('button', { name: 'Add comment' }).click();
+    await pw(page.getByRole('list', { name: 'Comments' })).toContainText('walk remark');
+    await pw(title).toHaveValue(staying);
+    // Project: set and stay.
+    await page.getByRole('group', { name: 'Choices' }).getByRole('button', { name: /^Project/ }).click();
+    await page.getByRole('combobox', { name: 'Project' }).click();
+    await page.getByRole('option').first().click();
+    await page.getByRole('button', { name: 'Set project' }).click();
+    await pw(page.getByRole('alert')).toHaveCount(0);
+    await pw(title).toHaveValue(staying);
+    // Backlog: moves on.
+    await page.getByRole('button', { name: /^Backlog/ }).click();
+    await page.getByRole('button', { name: 'Move to Backlog' }).click();
+    await pw(title).not.toHaveValue(staying);
     await open('/settings/features');
     await page.getByRole('switch', { name: 'Process Inbox' }).click();
     await pw(page.getByRole('link', { name: 'Process Inbox' })).toHaveCount(0);

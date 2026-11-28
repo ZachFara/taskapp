@@ -1621,16 +1621,20 @@ export type InboxChoice =
 /**  Status Delegated, and a comment "Waiting on: <note>". */
 ({ Delegate: {
 	note: string,
-} }) & { Defer?: never; Next?: never; Schedule?: never } | 
+} }) & { Backlog?: never; Defer?: never; Next?: never; Schedule?: never } | 
 /**  Hide the issue until a later day. */
 ({ Defer: {
 	until: string,
-} }) & { Delegate?: never; Next?: never; Schedule?: never } | 
+} }) & { Backlog?: never; Delegate?: never; Next?: never; Schedule?: never } | 
 /**  Status Next, in `project` when given; `as_next_action` also flags it as the project's next action. */
 ({ Next: {
 	project: ProjectId | null,
 	as_next_action?: boolean,
-} }) & { Defer?: never; Delegate?: never; Schedule?: never } | "Someday" | 
+} }) & { Backlog?: never; Defer?: never; Delegate?: never; Schedule?: never } | "Someday" | 
+/**  Status Backlog (else the first backlog-category status that is not the Inbox), in `project` when given. */
+({ Backlog: {
+	project: ProjectId | null,
+} }) & { Defer?: never; Delegate?: never; Next?: never; Schedule?: never } | 
 /**  Archive. */
 "Trash" | 
 /**
@@ -1640,7 +1644,7 @@ export type InboxChoice =
 ({ Schedule: {
 	date: string,
 	time: string | null,
-} }) & { Defer?: never; Delegate?: never; Next?: never };
+} }) & { Backlog?: never; Defer?: never; Delegate?: never; Next?: never };
 
 export type Issue = {
 	id: IssueId,

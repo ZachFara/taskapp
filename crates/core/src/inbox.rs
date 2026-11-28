@@ -5,8 +5,9 @@ use chrono::{NaiveDate, NaiveTime, TimeZone, Utc};
 use chrono_tz::Tz;
 
 use crate::{
-    ChangeSource, Db, Due, Error, InboxChoice, Issue, IssueId, IssuePatch, Result, StatusCategory,
-    StatusId, comments, issues, next_actions, settings, statuses::category_str, tickler,
+    ChangeSource, Db, Due, Error, InboxChoice, Issue, IssueId, IssuePatch, ProjectId, Result,
+    StatusCategory, StatusId, comments, issues, next_actions, settings, statuses::category_str,
+    tickler,
 };
 
 /// Issues in the status named Inbox (any case), or in the Backlog category when the workspace has none.
@@ -56,6 +57,33 @@ async fn status(db: &Db, name: &str, fallback: Option<StatusCategory>) -> Result
     found
         .map(StatusId)
         .ok_or_else(|| Error::Invalid(format!("no status called {name}; add one in Settings")))
+}
+
+/// The status named Backlog (any case), else the first backlog-category one that is not the Inbox.
+async fn backlog(db: &Db) -> Result<StatusId> {
+    let id: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM statuses WHERE lower(name) = 'backlog'
+            OR (category = 'backlog' AND lower(name) <> 'inbox')
+         ORDER BY lower(name) <> 'backlog', position, id LIMIT 1",
+    )
+    .fetch_optional(&db.pool)
+    .await?;
+    id.map(StatusId)
+        .ok_or_else(|| Error::Invalid("no Backlog status; add one in Settings".into()))
+}
+
+async fn move_to_backlog(
+    db: &Db,
+    id: IssueId,
+    project: Option<ProjectId>,
+    src: ChangeSource,
+) -> Result<Issue> {
+    let patch = IssuePatch {
+        status_id: Some(backlog(db).await?),
+        project_id: project.map(Some),
+        ..IssuePatch::default()
+    };
+    issues::update(db, id, patch, src).await
 }
 
 /// The due value for a day, with a time of day (HH:MM) read in the workspace zone.
@@ -129,6 +157,7 @@ pub async fn process(
             flag = project.filter(|_| as_next_action);
         }
         InboxChoice::Someday => patch.status_id = Some(status(db, "Someday", None).await?),
+        InboxChoice::Backlog { project } => return move_to_backlog(db, id, project, src).await,
         InboxChoice::Trash => {
             issues::archive(db, id, src).await?;
             return issues::get(db, id).await;

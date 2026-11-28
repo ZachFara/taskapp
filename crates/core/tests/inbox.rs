@@ -298,3 +298,57 @@ async fn schedule_sets_due_and_moves_to_reminder_or_first_unstarted() -> R {
     assert!(inbox::process(&db, ids[2], bad, today, Ui).await.is_err());
     Ok(())
 }
+
+#[tokio::test]
+async fn backlog_uses_the_named_status_else_a_backlog_one_that_is_not_the_inbox() -> R {
+    let (db, ids) = setup().await?;
+    let today = day("2026-12-01");
+    let backlog = InboxChoice::Backlog { project: None };
+    // Only Inbox and Someday are backlog-category: Someday is the first that is not the Inbox.
+    let i = inbox::process(&db, ids[0], backlog.clone(), today, Ui).await?;
+    assert_eq!(status_name(&db, i.id).await?, "Someday");
+    // A status named Backlog (any case) wins, and the project is set.
+    statuses::create(&db, "BACKLOG", StatusCategory::Backlog, "gray", None, Ui).await?;
+    let p = projects::create(&db, "alpha", "Alpha", None, None, Ui).await?;
+    let i = inbox::process(
+        &db,
+        ids[1],
+        InboxChoice::Backlog {
+            project: Some(p.id),
+        },
+        today,
+        Ui,
+    )
+    .await?;
+    assert_eq!(status_name(&db, i.id).await?, "BACKLOG");
+    assert_eq!(i.project_id, Some(p.id));
+    Ok(())
+}
+
+#[tokio::test]
+async fn backlog_errors_without_any_target_status() -> R {
+    let db = Db::open_in_memory().await?;
+    sqlx::query("UPDATE statuses SET name = 'Inbox' WHERE name = 'Backlog'")
+        .execute(&db.pool)
+        .await?;
+    let id = issues::create(
+        &db,
+        NewIssue {
+            title: "a".into(),
+            ..NewIssue::default()
+        },
+        Ui,
+    )
+    .await?
+    .id;
+    let r = inbox::process(
+        &db,
+        id,
+        InboxChoice::Backlog { project: None },
+        day("2026-12-01"),
+        Ui,
+    )
+    .await;
+    assert!(r.is_err());
+    Ok(())
+}

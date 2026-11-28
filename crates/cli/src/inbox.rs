@@ -42,6 +42,12 @@ pub enum InboxCmd {
         /// With --schedule: the time of day, HH:MM in the workspace zone.
         #[arg(long, requires = "schedule", value_name = "HH:MM")]
         at: Option<String>,
+        /// Status Backlog (else the first backlog-category status that is not the Inbox).
+        #[arg(long, group = "choice")]
+        backlog: bool,
+        /// With --backlog: also put it in this project (id, slug or name).
+        #[arg(long, requires = "backlog", value_name = "PROJECT")]
+        project: Option<String>,
         /// Archive it.
         #[arg(long, group = "choice")]
         trash: bool,
@@ -70,6 +76,8 @@ pub async fn run(db: &Db, args: InboxArgs) -> Result<Value> {
         someday,
         schedule,
         at,
+        backlog,
+        project,
         trash,
     }) = args.cmd
     else {
@@ -98,11 +106,15 @@ pub async fn run(db: &Db, args: InboxArgs) -> Result<Value> {
             date: crate::commands::date(&d)?,
             time: at,
         }
+    } else if backlog {
+        InboxChoice::Backlog {
+            project: crate::references::project(db, project.as_deref()).await?,
+        }
     } else if trash {
         InboxChoice::Trash
     } else {
         return Err(Error::Invalid(
-            "pass exactly one of --do, --delegate, --defer, --next, --someday, --schedule, --trash"
+            "pass exactly one of --do, --delegate, --defer, --next, --someday, --schedule, --backlog, --trash"
                 .into(),
         ));
     };

@@ -440,6 +440,10 @@ type in a field):
   sets the due date, so the Google Calendar sync shows it, and moves the issue to the status Reminder (else the first
   Unstarted status), out of the Inbox.
 - **Next** (`n`): pick a project (or none) and set status Next.
+- **Backlog** (`i`): pick a project (optional) and set status Backlog, out of the Inbox. Without a status named Backlog
+  it uses the first Backlog-category status that is not the Inbox, and says so if there is none.
+- **Project** (`shift+a`) and **Comment** (`shift+m`) do not move the issue on: Project sets or changes its project, Comment
+  adds a comment that shows under the issue. Then pick Do it now, Backlog or Next. Each is one undo step.
 - **Someday** (`b`): status Someday. Needs a status called Someday (Settings > Statuses), else it says so.
 - **Trash** (`q`): archives it.
 - **Skip** (`shift+arrowright`) and **Back** (`shift+arrowleft`) walk the list without changing anything. At the end,
@@ -471,7 +475,7 @@ calendar event or a status change. Use Schedule (above) for things that belong o
 For agents: `taskapp issue defer ABC-1 --until 2026-12-24` (must be after today) or `--clear` brings it back now.
 
 For agents: `taskapp inbox [--limit N]` lists the next Inbox items and the total; `taskapp inbox process ABC-1 --do`, `--next PROJECT --as-next-action` also flags it as the project's next action,
-`--delegate "Sam"`, `--defer 2026-12-24`, `--next <project>`, `--someday`, `--schedule 2026-12-24 [--at 09:30]` (due on a day, status Reminder) or `--trash` clears one (exactly one flag).
+`--delegate "Sam"`, `--defer 2026-12-24`, `--next <project>`, `--someday`, `--schedule 2026-12-24 [--at 09:30]` (due on a day, status Reminder), `--backlog [--project P]` or `--trash` clears one (exactly one flag).
 
 ## Weekly review
 
@@ -913,6 +917,9 @@ registry, or when a row names an unknown command. Rows whose first cell is not a
 | `process.defer` | Process: defer (hide until a day) | `z` | Ask for a day and hide the issue until then. |
 | `process.schedule` | Process: schedule (due on a day) | `v` | Ask for a day and optional time, set the due date and move the issue to Reminder. |
 | `process.next` | Process: next action (pick a project) | `n` | Pick a project and set status Next. A checkbox also makes it the project's next action; it is on by default when the project has none. |
+| `process.backlog` | Process: backlog (move on, pick a project) | `i` | Pick an optional project and set status Backlog (else the first Backlog-category status that is not the Inbox). |
+| `process.project` | Process: set project (stay on this issue) | `shift+a` | Pick a project and set it; the issue stays in the Inbox so you can still choose Done, Backlog or Next. |
+| `process.comment` | Process: add a comment (stay on this issue) | `shift+m` | Type a comment and add it; it shows under the issue, which stays in the Inbox. |
 | `process.someday` | Process: someday | `b` | Set status Someday. |
 | `process.trash` | Process: trash (archive) | `q` | Archive the issue. |
 | `process.skip` | Process: skip to the next issue | `shift+arrowright` | Show the next issue without changing this one. |
@@ -1166,7 +1173,7 @@ Calendar sign-in/listing, Reminders listing, immediate sync or export actions. T
 | `plan [--date D]`, `plan add <key> --at HH:MM --for 90m [--date D]` | The day's time blocks (events linked to issues) with planned and done minutes; or block time for an issue. | `taskapp plan add ABC-1 --at 14:00 --for 90m` |
 | `inbox [--limit N]` | The next Inbox items, oldest first, and how many there are (deferred ones left out). | `taskapp inbox --limit 3` |
 | `issue defer <key> (--until DATE \| --clear)` | Hide an issue until a later day (the tickler), or bring it back now; one undo step. | `taskapp issue defer ABC-1 --until 2026-12-24` |
-| `inbox process <key> (--do \| --delegate NOTE \| --defer DATE \| --next PROJECT [--as-next-action] \| --someday \| --schedule DATE [--at HH:MM] \| --trash)` | Clear one Inbox issue, as the Process Inbox page does; one undo step. | `taskapp inbox process ABC-1 --defer 2026-12-24` |
+| `inbox process <key> (--do \| --delegate NOTE \| --defer DATE \| --next PROJECT [--as-next-action] \| --someday \| --schedule DATE [--at HH:MM] \| --backlog [--project P] \| --trash)` | Clear one Inbox issue, as the Process Inbox page does; one undo step. | `taskapp inbox process ABC-1 --defer 2026-12-24` |
 | `issue archive <key>` | Archive an issue. | `taskapp issue archive ABC-1` |
 | `event list [--from --to]` | Events overlapping a date range. | `taskapp event list --from 2026-12-01` |
 | `event create <title> --start T [--end T --all-day --place --notes]` | Create an event (`T` is `YYYY-MM-DDTHH:MM` or a date). | `taskapp event create Demo --start 2026-12-10T09:30` |

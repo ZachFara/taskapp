@@ -1287,6 +1287,10 @@ pub enum InboxChoice {
         as_next_action: bool,
     },
     Someday,
+    /// Status Backlog (else the first backlog-category status that is not the Inbox), in `project` when given.
+    Backlog {
+        project: Option<ProjectId>,
+    },
     /// Archive.
     Trash,
     /// A day-specific action: due on `date` (at `time`, HH:MM in the workspace zone, when given), status Reminder
