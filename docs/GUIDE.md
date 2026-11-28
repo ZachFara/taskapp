@@ -1168,7 +1168,7 @@ Calendar sign-in/listing, Reminders listing, immediate sync or export actions. T
 | `issue repeat <key> [rule]` | Set a repeat rule ("every monday"), or `--clear` it, or `--skip` to the next occurrence. | `taskapp issue repeat ABC-1 "every 2 weeks"` |
 | `shutdown` checklist | The end-of-day checklist as it stands today: Inbox count, deep issues, tomorrow's picks, whether today is finished and the streak. | `taskapp shutdown` |
 | `focus start <key> [--deep]`, `focus stop`, `focus log [--key] [--range]` | Focus sessions: start one (ends a running one), end the running one, list sessions with their total minutes. | `taskapp focus start ABC-1 --deep` |
-| `issue list [...]` | Issues by name filters, most urgent first, with status, priority, project and label names: `--project --status --not-status --priority --label` (repeat or comma-separate). | `taskapp issue list --project Cairn --not-status Done,Canceled,Someday` |
+| `issue list [...]` | Issues by name filters, most urgent first, with status, priority, project and label names: `--project --status --not-status --priority --label` (repeat or comma-separate); `--open` leaves out every completed and canceled status, whatever it is named. | `taskapp issue list --project Cairn --open` |
 | `issue get <key>` | Show one issue, with `status`, `project`, `labels` and `priority_name` as names next to the ids. | `taskapp issue get ABC-1` |
 | `plan [--date D]`, `plan add <key> --at HH:MM --for 90m [--date D]` | The day's time blocks (events linked to issues) with planned and done minutes; or block time for an issue. | `taskapp plan add ABC-1 --at 14:00 --for 90m` |
 | `inbox [--limit N]` | The next Inbox items, oldest first, and how many there are (deferred ones left out). | `taskapp inbox --limit 3` |
@@ -1213,8 +1213,8 @@ Calendar sign-in/listing, Reminders listing, immediate sync or export actions. T
 | `attachment list <key>` | Images the issue's description points at with `(attachment:N)`: id, path, mime, bytes. | `taskapp attachment list ABC-1` |
 | `template list` / `create` / `update <id>` / `delete <id>` | Issue templates: `create <name> <slug> [--icon --color --body JSON]`. | `taskapp template create Bug bug --body '{"title_prefix":"[Bug] "}'` |
 | `template apply <id> [title]` | Create the issue and its sub-issues. | `taskapp template apply 1 "Login fails"` |
-| `insights progress (--project N \| --cycle N \| --view N) [--measure points\|count\|time --from --to]` | Per-day scope, started, completed. | `taskapp insights progress --project 1 --measure count` |
-| `insights velocity (--project N \| --cycle N \| --view N) [--measure --periods 6]` | Completed per cycle or week. | `taskapp insights velocity --cycle 1` |
+| `insights progress (--project NAME\|ID \| --cycle NAME\|ID \| --view N) [--measure points\|count\|time --from --to]` | Per-day scope, started, completed. | `taskapp insights progress --project 1 --measure count` |
+| `insights velocity (--project NAME\|ID \| --cycle NAME\|ID \| --view N) [--measure --periods 6]` | Completed per cycle or week. | `taskapp insights velocity --cycle 1` |
 | `metrics [--range today\|week\|month\|quarter\|year\|FROM..TO \| --cycle NAME] [--project NAME --label NAME --points --json]` | Throughput, lead and cycle time, WIP, by label and source, velocity. Ranges end today; buckets are days up to 31 days, weeks up to about six months, then months. | `taskapp metrics --range month --label bug` |
 | `forecast [--project NAME \| --cycle NAME]` | When the open issues are likely done at the recent pace (p50 and p85 dates). | `taskapp forecast --project Website` |
 | `history <key>` | Change history of an issue. | `taskapp history ABC-1` |

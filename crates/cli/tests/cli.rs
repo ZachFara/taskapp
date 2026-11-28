@@ -781,6 +781,126 @@ fn issue_list_filters_by_names_and_prints_names() {
 }
 
 #[test]
+fn issue_list_open_leaves_out_completed_and_canceled() {
+    let (_d, db) = fresh();
+    run_json(&db, &["project", "create", "cairn", "Cairn"]);
+    for (title, status) in [
+        ("Todo one", "Todo"),
+        ("Done one", "Done"),
+        ("Dropped", "Canceled"),
+    ] {
+        run_json(
+            &db,
+            &[
+                "issue",
+                "create",
+                title,
+                "--project",
+                "Cairn",
+                "--status",
+                status,
+            ],
+        );
+    }
+    let titles = |rows: Value| -> Vec<String> {
+        rows.as_array()
+            .expect("array")
+            .iter()
+            .map(|r| r["title"].as_str().expect("title").to_string())
+            .collect()
+    };
+    assert_eq!(
+        titles(run_json(&db, &["issue", "list", "--open"])),
+        ["Todo one"]
+    );
+    let done = run_json(&db, &["issue", "list", "--open", "--status", "Done"]);
+    assert_eq!(titles(done), Vec::<String>::new());
+}
+
+#[test]
+fn insights_take_project_and_cycle_names() {
+    let (_d, db) = fresh();
+    run_json(&db, &["project", "create", "cairn", "Cairn"]);
+    run_json(
+        &db,
+        &[
+            "cycle",
+            "create",
+            "--start",
+            "2026-01-01",
+            "--end",
+            "2026-01-14",
+            "--name",
+            "Sprint",
+        ],
+    );
+    run_json(&db, &["issue", "create", "Work", "--project", "Cairn"]);
+    let by_name = run_json(
+        &db,
+        &[
+            "insights",
+            "progress",
+            "--project",
+            "Cairn",
+            "--measure",
+            "count",
+            "--from",
+            "2026-01-01",
+            "--to",
+            "2026-01-02",
+        ],
+    );
+    assert_eq!(by_name["days"].as_array().map(Vec::len), Some(2));
+    let by_slug = run_json(
+        &db,
+        &[
+            "insights",
+            "velocity",
+            "--project",
+            "cairn",
+            "--periods",
+            "1",
+        ],
+    );
+    assert_eq!(by_slug.as_array().map(Vec::len), Some(1));
+}
+
+#[test]
+fn insights_take_cycle_names() {
+    let (_d, db) = fresh();
+    run_json(
+        &db,
+        &[
+            "cycle",
+            "create",
+            "--start",
+            "2026-01-01",
+            "--end",
+            "2026-01-14",
+            "--name",
+            "Sprint",
+        ],
+    );
+    let by_cycle = run_json(
+        &db,
+        &[
+            "insights",
+            "progress",
+            "--cycle",
+            "Sprint",
+            "--measure",
+            "count",
+        ],
+    );
+    assert!(by_cycle["days"].is_array());
+    assert!(
+        !run(&db, &["insights", "progress", "--cycle", "Nope"])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn issue_get_prints_names_and_keeps_ids() {
     let (_d, db) = fresh();
     run_json(&db, &["project", "create", "cairn", "Cairn"]);

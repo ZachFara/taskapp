@@ -7,10 +7,10 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use taskapp_core::{
-    AttachmentId, ChangeSource, CycleId, Db, Depth, Due, Error, EventId, EventInput, FlowKind,
-    IssueId, IssuePatch, LinkKind, Measure, NewIssue, PinId, PinKind, ProgressScope, ProjectId,
-    PropertyDef, PropertyKind, Relation, RelationKind, Result, SelectOption, TemplateId, ViewDef,
-    ViewId, ViewTemplateId, attachments, backup, comments, cycles, events, focus, history, import,
+    AttachmentId, ChangeSource, Db, Depth, Due, Error, EventId, EventInput, FlowKind, IssueId,
+    IssuePatch, LinkKind, Measure, NewIssue, PinId, PinKind, ProgressScope, PropertyDef,
+    PropertyKind, Relation, RelationKind, Result, SelectOption, TemplateId, ViewDef, ViewId,
+    ViewTemplateId, attachments, backup, comments, cycles, events, focus, history, import,
     insights, issues, label_groups, labels, links, metrics, pins, project_statuses, projects,
     properties, quickadd, relations, search, statuses, templates, undo, view_templates, views,
 };
@@ -459,10 +459,12 @@ async fn focus_days(
     Ok((Some(today - chrono::Duration::days(back)), Some(today)))
 }
 
-fn scope(a: &ScopeArgs) -> Result<(ProgressScope, Measure)> {
-    let scope = match (a.project, a.cycle, a.view) {
-        (Some(p), None, None) => ProgressScope::Project(ProjectId(p)),
-        (None, Some(c), None) => ProgressScope::Cycle(CycleId(c)),
+async fn scope(db: &Db, a: &ScopeArgs) -> Result<(ProgressScope, Measure)> {
+    let project = crate::references::project(db, a.project.as_deref()).await?;
+    let cycle = crate::references::cycle(db, a.cycle.as_deref()).await?;
+    let scope = match (project, cycle, a.view) {
+        (Some(p), None, None) => ProgressScope::Project(p),
+        (None, Some(c), None) => ProgressScope::Cycle(c),
         (None, None, Some(v)) => ProgressScope::View(ViewId(v)),
         _ => {
             return Err(Error::Invalid(
@@ -482,7 +484,7 @@ fn scope(a: &ScopeArgs) -> Result<(ProgressScope, Measure)> {
 async fn insights(db: &Db, cmd: InsightsCmd) -> Result<Value> {
     match cmd {
         InsightsCmd::Progress { scope: s, from, to } => {
-            let (scope, measure) = scope(&s)?;
+            let (scope, measure) = scope(db, &s).await?;
             let (from, to) = (
                 from.as_deref().map(date).transpose()?,
                 to.as_deref().map(date).transpose()?,
@@ -490,7 +492,7 @@ async fn insights(db: &Db, cmd: InsightsCmd) -> Result<Value> {
             val(insights::progress(db, scope, measure, from, to).await?)
         }
         InsightsCmd::Velocity { scope: s, periods } => {
-            let (scope, measure) = scope(&s)?;
+            let (scope, measure) = scope(db, &s).await?;
             val(insights::velocity(db, scope, measure, periods).await?)
         }
     }
