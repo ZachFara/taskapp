@@ -4,10 +4,10 @@
   import ChartTable from './ChartTable.svelte';
   import EmptyChart from './EmptyChart.svelte';
   import { fit } from './fit';
-  import { area, band, line, niceTicks, scales, spread, step, summary, todayIndex, xLabels, type Day } from './geometry';
+  import { area, band, niceTicks, scales, spread, step, summary, todayIndex, xLabels, type Day } from './geometry';
 
-  // Burn-up: the scope as a stepped ink line, what has started as a lighter line, what is done as a line over a
-  // faint area. `kind="stacked"` shows the same three numbers as bands. `days` is null while loading.
+  // Burn-up: scope (grey), started (light accent) and done (accent over a faint area) as soft steps, Linear's look.
+  // `kind="stacked"` shows the same three numbers as bands. `days` is null while loading.
   let {
     days,
     measure,
@@ -34,6 +34,7 @@
 
   const w = $derived(width || 480);
   const h = $derived(compact ? 120 : 190);
+  const R = 4; // corner radius of the soft steps
   const box = $derived({ w, h, left: 32, right: compact ? 60 : 76, top: 14, bottom: 22 });
   const list = $derived(days ?? []);
   const empty = $derived(list.length < 2 || list.every((d) => d.scope === 0));
@@ -108,10 +109,10 @@
             <line class="ideal" x1={s.x(0)} y1={base} x2={s.x(list.length - 1)} y2={s.y(idealEnd)} />
             <text class="tick" x={s.x(Math.round((list.length - 1) * 0.6))} y={s.y(idealEnd * 0.6) - 6} text-anchor="middle">Ideal</text>
           {/if}
-          <path class="scope" d={step(scope)} />
-          <path class="completed-area" d={area(done, base)} />
-          <path class="started" d={line(started)} />
-          <path class="completed" d={line(done)} />
+          <path class="scope" d={step(scope, R)} />
+          <path class="completed-area" d={area(done, base, (p) => step(p, R))} />
+          <path class="started" d={step(started, R)} />
+          <path class="completed" d={step(done, R)} />
         {/if}
 
         {#if mark !== null}
@@ -143,7 +144,7 @@
   .grid { stroke: var(--border); stroke-width: 1; }
   .base { stroke: var(--control); stroke-width: 1.5; }
   .tick { fill: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-  .scope { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+  .scope { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; }
   .completed { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
   .completed-area { fill: var(--accent); fill-opacity: 0.14; stroke: none; }
   .started { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 1.5; stroke-linejoin: round; }

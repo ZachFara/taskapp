@@ -40,6 +40,14 @@ describe('paths', () => {
   it('step holds a value until the next day, then rises', () => {
     expect(step(pts.slice(1, 3))).toBe('M115 95H190V61');
   });
+  it('a rounded step curves each corner, no more than half a side', () => {
+    expect(step([[0, 10], [10, 10], [20, 0]], 2)).toBe('M0 10L18 10Q20 10 20 8L20 0');
+    expect(step([[0, 10], [10, 9]], 4)).toBe('M0 10L9.5 10Q10 10 10 9.5L10 9');
+  });
+  it('a rounded step drops flat days and runs of the same height', () => {
+    expect(step([[0, 5], [10, 5], [20, 5]], 2)).toBe('M0 5L20 5');
+    expect(step([[0, 5]], 2)).toBe('M0 5');
+  });
   it('area closes down to the baseline', () => {
     expect(area(pts.slice(0, 2), 180)).toBe('M40 95L115 95L115 180L40 180Z');
   });

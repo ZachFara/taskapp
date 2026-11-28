@@ -30,9 +30,9 @@ describe('ProgressChart', () => {
     const svg = document.querySelector('svg[role=img]')!;
     expect(svg.getAttribute('aria-label')).toContain('On the last day: scope 14, started 12, completed 9 (64%).');
   });
-  it('draws scope as a stepped line, completed as line plus area, started as a line', async () => {
+  it('draws scope, started and completed as soft steps, completed over an area', async () => {
     await show(ProgressChart, { days, measure: 'points', unit: 'points' });
-    expect(document.querySelector('path.scope')!.getAttribute('d')).toMatch(/^M32 .*H.*V/);
+    expect(document.querySelector('path.scope')!.getAttribute('d')).toMatch(/^M32 .*Q/);
     expect(document.querySelector('path.completed')).not.toBeNull();
     expect(document.querySelector('path.completed-area')!.getAttribute('d')).toMatch(/Z$/);
     expect(document.querySelector('path.started')).not.toBeNull();
@@ -40,8 +40,8 @@ describe('ProgressChart', () => {
   it('puts the today marker on the day, and draws no actuals after it', async () => {
     await show(ProgressChart, { days, measure: 'points', unit: 'points', today: '2026-11-03' });
     expect(document.querySelector('line.today')!.getAttribute('x1')).toBe('218');
-    // completed stops at today: two segments after the first point are gone
-    expect(document.querySelector('path.completed')!.getAttribute('d')!.match(/L/g)).toHaveLength(2);
+    // completed stops at today: its last point sits on the today line
+    expect(document.querySelector('path.completed')!.getAttribute('d')).toMatch(/L218 [\d.]+$/);
   });
   it('draws the ideal line only when asked', async () => {
     await show(ProgressChart, { days, measure: 'points', unit: 'points' });
@@ -116,14 +116,14 @@ describe('BarChart', () => {
 });
 
 describe('Sparkline', () => {
-  it('draws a line and an end dot with an accessible name', async () => {
-    await show(Sparkline, { values: [0, 2, 5, 9], label: 'Completed over time' });
-    expect(document.querySelector('svg')!.getAttribute('aria-label')).toBe('Completed over time');
-    expect(document.querySelector('path.spark')!.getAttribute('d')).toMatch(/^M/);
-    expect(document.querySelector('circle.end')).not.toBeNull();
+  it('draws scope and completed as soft steps with an accessible name', async () => {
+    await show(Sparkline, { days, label: 'Scope and completed' });
+    expect(document.querySelector('svg')!.getAttribute('aria-label')).toBe('Scope and completed');
+    expect(document.querySelector('path.scope')!.getAttribute('d')).toMatch(/^M.*Q/);
+    expect(document.querySelector('path.completed')!.getAttribute('d')).toMatch(/^M.*Q/);
   });
-  it('draws nothing for fewer than two points', async () => {
-    await show(Sparkline, { values: [3], label: 'x' });
+  it('keeps the space empty for fewer than two days', async () => {
+    await show(Sparkline, { days: days.slice(0, 1), label: 'x' });
     expect(document.querySelector('svg')).toBeNull();
   });
 });

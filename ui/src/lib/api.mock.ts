@@ -1132,6 +1132,11 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
           const utc = new Date(asUtc - wall(asUtc - wall(asUtc))).toISOString().replace('.000Z', 'Z');
           return api.issues.update(id, { due: time === null ? { Date: date } : { DateTime: { utc, tz } }, status_id: status('Reminder', 'Unstarted') });
         }
+        if (choice.Backlog) {
+          const to = s.statuses.find((x) => x.name.toLowerCase() === 'backlog') ?? s.statuses.find((x) => x.category === 'Backlog' && x.name.toLowerCase() !== 'inbox');
+          if (!to) fail('Invalid', 'no Backlog status; add one in Settings');
+          return api.issues.update(id, { status_id: to.id, project_id: choice.Backlog.project ?? undefined });
+        }
         if (choice.Next) {
           if (choice.Next.as_next_action && choice.Next.project == null) fail('Invalid', 'a next action needs a project');
           const issue = await api.issues.update(id, { status_id: status('Next', 'Unstarted'), project_id: choice.Next.project ?? undefined });

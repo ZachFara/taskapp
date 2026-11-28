@@ -1496,6 +1496,23 @@ fn inbox_lists_and_processes_and_hide_until_hides() {
 }
 
 #[test]
+fn inbox_process_backlog_sets_the_project() {
+    let (_d, db) = fresh();
+    run_json(&db, &["add", "First"]);
+    run_json(&db, &["project", "create", "web", "Website"]);
+    let i = run_json(
+        &db,
+        &["inbox", "process", "ABC-1", "--backlog", "--project", "web"],
+    );
+    assert!(i["project_id"].is_number());
+    assert!(
+        !run(&db, &["inbox", "process", "ABC-1", "--project", "web"])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn issue_defer_hides_until_a_later_day_and_clears() {
     let (_d, db) = fresh();
     run_json(&db, &["add", "First"]);

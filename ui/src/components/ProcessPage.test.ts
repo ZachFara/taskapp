@@ -34,7 +34,7 @@ async function open(api: Api) {
 }
 const inbox = (api: Api) => api.inbox.list();
 const press = async (name: string) => {
-  [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.replace(/\s+/g, ' ').trim().startsWith(name))!.click();
+  [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => new RegExp('^' + name + '(?![a-z])').test(b.textContent?.replace(/\s+/g, ' ').trim() ?? ''))!.click();
   await settle();
 };
 const submit = async () => {
@@ -135,6 +135,45 @@ describe('ProcessPage', () => {
     await submit();
     expect((await api.issues.get(first.id)).project_id).toBe(2);
     expect((await api.next.list()).find((n) => n.project.id === 2)?.issue?.id).toBe(first.id);
+  });
+
+  it('Comment adds a comment, shows it under the issue and stays on the issue', async () => {
+    const api = createMockApi(seed());
+    const [first] = await inbox(api);
+    await open(api);
+    await press('Comment');
+    const box = document.querySelector<HTMLTextAreaElement>('textarea')!;
+    box.value = 'call back Friday';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    await submit();
+    expect((await api.comments.list(first.id)).map((c) => c.body)).toEqual(['call back Friday']);
+    expect(document.querySelector('[aria-label=Comments]')!.textContent).toContain('call back Friday');
+    expect(document.querySelector('.card')!.getAttribute('aria-label')).toBe(first.key);
+    expect((await inbox(api)).map((i) => i.id)).toContain(first.id);
+  });
+
+  it('Project sets the project and stays on the issue in the Inbox', async () => {
+    const api = createMockApi(seed());
+    const [first] = await inbox(api);
+    await open(api);
+    await press('Project');
+    await pick(document.body, 'Project', 'Mobile app');
+    await submit();
+    expect((await api.issues.get(first.id)).project_id).toBe(2);
+    expect(document.querySelector('.card')!.getAttribute('aria-label')).toBe(first.key);
+    expect((await inbox(api)).map((i) => i.id)).toContain(first.id);
+  });
+
+  it('Backlog asks for an optional project and moves the issue on', async () => {
+    const api = createMockApi(seed());
+    const [first, second] = await inbox(api);
+    await open(api);
+    await press('Backlog');
+    await pick(document.body, 'Project', 'Mobile app');
+    await submit();
+    expect((await api.issues.get(first.id)).project_id).toBe(2);
+    expect(document.querySelector('.card')!.getAttribute('aria-label')).toBe(second.key);
   });
 
   it('a refused choice shows the error and stays on the issue', async () => {

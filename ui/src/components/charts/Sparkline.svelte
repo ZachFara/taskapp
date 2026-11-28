@@ -1,24 +1,28 @@
 <script lang="ts">
-  import { line, scales } from './geometry';
+  import { scales, step, type Day } from './geometry';
 
-  // A word-sized trend line: no axes, one end dot. Fewer than two points draws nothing.
-  let { values, label, w = 72, h = 20 }: { values: number[]; label: string; w?: number; h?: number } = $props();
-  const pts = $derived.by(() => {
-    const top = Math.max(1, ...values);
-    const s = scales(values.length, top, { w, h, left: 3, right: 3, top: 3, bottom: 3 });
-    return values.map((v, i) => [s.x(i), s.y(v)] as [number, number]);
+  // A word-sized burn-up: scope (grey) and completed (accent) as soft steps, no axes. Fewer than two days keeps the space empty, so columns stay aligned.
+  let { days, label, w = 64, h = 20 }: { days: Day[]; label: string; w?: number; h?: number } = $props();
+  const paths = $derived.by(() => {
+    const top = Math.max(1, ...days.map((d) => d.scope));
+    const s = scales(days.length, top, { w, h, left: 1.5, right: 1.5, top: 2, bottom: 2 });
+    const of = (k: 'scope' | 'completed') => step(days.map((d, i) => [s.x(i), s.y(d[k])]), 3);
+    return { scope: of('scope'), completed: of('completed') };
   });
 </script>
 
-{#if values.length >= 2}
+{#if days.length >= 2}
   <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label}>
-    <path class="spark" d={line(pts)} />
-    <circle class="end" cx={pts.at(-1)![0]} cy={pts.at(-1)![1]} r="2.5" />
+    <path class="scope" d={paths.scope} />
+    <path class="completed" d={paths.completed} />
   </svg>
+{:else}
+  <span class="blank" style:width={`${w}px`}></span>
 {/if}
 
 <style>
-  svg { display: block; flex: none; }
-  .spark { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
-  .end { fill: var(--accent); }
+  svg, .blank { display: block; flex: none; overflow: visible; }
+  path { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+  .scope { stroke: var(--spark-scope, var(--muted)); }
+  .completed { stroke: var(--spark-done, var(--accent)); }
 </style>

@@ -26,10 +26,40 @@ export function scales(n: number, top: number, b: Box) {
 }
 
 export const line = (p: Pt[]) => p.map(([x, y], i) => `${i ? 'L' : 'M'}${r(x)} ${r(y)}`).join('');
-/** A value holds until the next day, then jumps: totals that change on a day are steps, not slopes. */
-export const step = (p: Pt[]) => p.map(([x, y], i) => (i ? `H${r(x)}V${r(y)}` : `M${r(x)} ${r(y)}`)).join('');
-export const area = (p: Pt[], base: number) =>
-  p.length ? `${line(p)}L${r(p.at(-1)![0])} ${r(base)}L${r(p[0][0])} ${r(base)}Z` : '';
+/** A value holds until the next day, then jumps: totals that change on a day are steps, not slopes.
+ *  With a `radius`, each corner is rounded (no more than half of either side), the soft step Linear draws. */
+export function step(p: Pt[], radius = 0): string {
+  if (!radius) return p.map(([x, y], i) => (i ? `H${r(x)}V${r(y)}` : `M${r(x)} ${r(y)}`)).join('');
+  // The corners of the stepped polyline, without repeats or points in the middle of a straight run.
+  const v: Pt[] = [];
+  const add = (q: Pt) => {
+    const [a, b] = [v.at(-2), v.at(-1)];
+    if (b && b[0] === q[0] && b[1] === q[1]) return;
+    if (a && b && ((a[0] === b[0] && b[0] === q[0]) || (a[1] === b[1] && b[1] === q[1]))) v.pop();
+    v.push(q);
+  };
+  p.forEach(([x, y], i) => (i ? (add([x, p[i - 1][1]]), add([x, y])) : add([x, y])));
+  if (!v.length) return '';
+  let d = `M${r(v[0][0])} ${r(v[0][1])}`;
+  for (let i = 1; i < v.length; i++) {
+    const [b, c] = [v[i], v[i + 1]];
+    if (!c) {
+      d += `L${r(b[0])} ${r(b[1])}`;
+      break;
+    }
+    const a = v[i - 1];
+    const k = Math.min(radius, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, Math.hypot(c[0] - b[0], c[1] - b[1]) / 2);
+    const toward = (from: Pt, to: Pt): Pt => {
+      const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+      return [from[0] + ((to[0] - from[0]) / len) * k, from[1] + ((to[1] - from[1]) / len) * k];
+    };
+    const [p1, p2] = [toward(b, a), toward(b, c)];
+    d += `L${r(p1[0])} ${r(p1[1])}Q${r(b[0])} ${r(b[1])} ${r(p2[0])} ${r(p2[1])}`;
+  }
+  return d;
+}
+export const area = (p: Pt[], base: number, draw: (p: Pt[]) => string = line) =>
+  p.length ? `${draw(p)}L${r(p.at(-1)![0])} ${r(base)}L${r(p[0][0])} ${r(base)}Z` : '';
 
 export const todayIndex = (days: Day[], today?: string) => {
   const i = today ? days.findIndex((d) => d.date === today) : -1;
