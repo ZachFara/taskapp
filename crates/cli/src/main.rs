@@ -21,7 +21,11 @@ use serde_json::{Value, json};
 use taskapp_core::{Db, Error, Result, backup, history};
 
 #[derive(Parser)]
-#[command(name = "taskapp", about = "Manage Cairn issues from the terminal")]
+#[command(
+    name = "taskapp",
+    version,
+    about = "Manage Cairn issues from the terminal"
+)]
 struct Cli {
     /// Database file. Defaults to the app's database.
     #[arg(long, global = true, value_name = "PATH")]
