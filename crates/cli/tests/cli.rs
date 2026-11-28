@@ -818,6 +818,89 @@ fn issue_list_open_leaves_out_completed_and_canceled() {
 }
 
 #[test]
+fn insights_take_project_and_cycle_names() {
+    let (_d, db) = fresh();
+    run_json(&db, &["project", "create", "cairn", "Cairn"]);
+    run_json(
+        &db,
+        &[
+            "cycle",
+            "create",
+            "--start",
+            "2026-01-01",
+            "--end",
+            "2026-01-14",
+            "--name",
+            "Sprint",
+        ],
+    );
+    run_json(&db, &["issue", "create", "Work", "--project", "Cairn"]);
+    let by_name = run_json(
+        &db,
+        &[
+            "insights",
+            "progress",
+            "--project",
+            "Cairn",
+            "--measure",
+            "count",
+            "--from",
+            "2026-01-01",
+            "--to",
+            "2026-01-02",
+        ],
+    );
+    assert_eq!(by_name["days"].as_array().map(Vec::len), Some(2));
+    let by_slug = run_json(
+        &db,
+        &[
+            "insights",
+            "velocity",
+            "--project",
+            "cairn",
+            "--periods",
+            "1",
+        ],
+    );
+    assert_eq!(by_slug.as_array().map(Vec::len), Some(1));
+}
+
+#[test]
+fn insights_take_cycle_names() {
+    let (_d, db) = fresh();
+    run_json(
+        &db,
+        &[
+            "cycle",
+            "create",
+            "--start",
+            "2026-01-01",
+            "--end",
+            "2026-01-14",
+            "--name",
+            "Sprint",
+        ],
+    );
+    let by_cycle = run_json(
+        &db,
+        &[
+            "insights",
+            "progress",
+            "--cycle",
+            "Sprint",
+            "--measure",
+            "count",
+        ],
+    );
+    assert!(by_cycle["days"].is_array());
+    assert!(
+        !run(&db, &["insights", "progress", "--cycle", "Nope"])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn issue_get_prints_names_and_keeps_ids() {
     let (_d, db) = fresh();
     run_json(&db, &["project", "create", "cairn", "Cairn"]);

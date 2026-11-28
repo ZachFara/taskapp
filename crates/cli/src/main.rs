@@ -388,10 +388,12 @@ enum IssueCmd {
 /// What a chart covers: exactly one of the three ids.
 #[derive(clap::Args)]
 struct ScopeArgs {
+    /// Project id, slug or name.
     #[arg(long, group = "scope")]
-    project: Option<i64>,
+    project: Option<String>,
+    /// Cycle id or name.
     #[arg(long, group = "scope")]
-    cycle: Option<i64>,
+    cycle: Option<String>,
     #[arg(long, group = "scope")]
     view: Option<i64>,
     /// points, count or time (minutes).
