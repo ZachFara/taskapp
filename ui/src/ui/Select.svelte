@@ -3,6 +3,7 @@
   import type { StatusCategory } from '../lib/bindings';
   import EntityIcon from './EntityIcon.svelte';
   import Icon from './Icon.svelte';
+  import { zoomAnchor } from './anchor';
   import StatusGlyph from './StatusGlyph.svelte';
 
   // `glyph` draws a leading mark: a status glyph when it has a category, else an icon (a null icon is the plain colour circle).
@@ -15,6 +16,8 @@
     placeholder = 'Select',
     disabled = false,
   }: { value?: string; items: { value: string; label: string; glyph?: Glyph }[]; label: string; placeholder?: string; disabled?: boolean } = $props();
+  let trigger = $state<HTMLElement | null>(null);
+  const anchor = zoomAnchor(() => trigger);
   const current = $derived(items.find((i) => i.value === value));
   const shown = $derived(current?.label);
 </script>
@@ -24,13 +27,13 @@
 {/snippet}
 
 <Select.Root type="single" bind:value {items} {disabled}>
-  <Select.Trigger class="cx-select" aria-label={label}>
+  <Select.Trigger bind:ref={trigger} class="cx-select" aria-label={label}>
     {#if current?.glyph}{@render mark(current.glyph)}{/if}
     <span class="v" data-empty={shown ? undefined : ''}>{shown ?? placeholder}</span>
     <Icon name="chevron-down" size={12} />
   </Select.Trigger>
   <Select.Portal>
-    <Select.Content class="cx-surface cx-listbox" sideOffset={4}>
+    <Select.Content customAnchor={anchor} class="cx-surface cx-listbox" sideOffset={4}>
       <Select.Viewport>
         {#each items as item (item.value)}
           <Select.Item class="cx-item cx-option" value={item.value} label={item.label}>
