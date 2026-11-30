@@ -11,12 +11,14 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import MenuItem from './MenuItem.svelte';
+  import { zoomAnchor } from './anchor';
 
   // One "…" button at the row's right end, shown while the row is hovered or has focus. It opens the same actions menu
   // as right-click, Shift+F10 and the menu key. The name keeps the rest of the row, so a click on it opens the view.
   // `button={false}` (the sidebar) shows no button at all: the row only highlights, and the menu is on right-click.
   let { label, actions, children, button = true }: { label: string; actions: RowAction[]; children: Snippet; button?: boolean } = $props();
   let open = $state(false);
+  const subTriggers = $state<Record<string, HTMLElement | null>>({});
   const key = (e: KeyboardEvent) => {
     if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
       e.preventDefault();
@@ -39,13 +41,13 @@
   {#each actions as a (a.id)}
     {#if a.sub}
       <Ctx.Sub>
-        <Ctx.SubTrigger class="cx-item">
+        <Ctx.SubTrigger bind:ref={() => subTriggers[a.id] ?? null, (el) => (subTriggers[a.id] = el)} class="cx-item">
           <span class="lead"><Icon name={a.icon} /></span>
           <span class="name">{a.label}</span>
           <Icon name="chevron-right" size={12} />
         </Ctx.SubTrigger>
         <Ctx.Portal>
-          <Ctx.SubContent class="cx-surface cx-menu" data-kbd-inherit-items>
+          <Ctx.SubContent customAnchor={zoomAnchor(() => subTriggers[a.id])} class="cx-surface cx-menu" data-kbd-inherit-items>
             {#each a.sub as s (s.id)}<MenuItem label={s.label} icon={s.icon} indent={s.indent} onSelect={s.run} />{/each}
           </Ctx.SubContent>
         </Ctx.Portal>
