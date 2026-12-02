@@ -12,7 +12,8 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import StatusGlyph from '../ui/StatusGlyph.svelte';
   import TextInput from '../ui/TextInput.svelte';
-  import { dateOf, humanDate } from './detail/format';
+  import { dateOf, dateTime, humanDate } from './detail/format';
+  import { workspaceZone } from './views/dates';
   import Comments from './detail/Comments.svelte';
   import FocusLog from './detail/FocusLog.svelte';
   import Description from './detail/Description.svelte';
@@ -48,6 +49,8 @@
   let editingTitle = $state(false);
   let titleDraft = $state('');
   let copied = $state(false);
+  let tz = $state(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  workspaceZone().then((z) => (tz = z));
 
   async function load() {
     try {
@@ -212,7 +215,10 @@
         <aside aria-label="Details">
           <h3>Details</h3>
           <Properties {issue} {save} {act} bind:openRow />
-          <p class="meta">Created {humanDate(dateOf(issue.created_at))} · Updated {humanDate(dateOf(issue.updated_at))}</p>
+          <p class="meta">
+            Created <time datetime={issue.created_at} title={dateTime(issue.created_at, tz, { seconds: true })}>{dateTime(issue.created_at, tz)}</time> ·
+            Updated <time datetime={issue.updated_at} title={dateTime(issue.updated_at, tz, { seconds: true })}>{dateTime(issue.updated_at, tz)}</time>
+          </p>
         </aside>
       </div>
     </div>

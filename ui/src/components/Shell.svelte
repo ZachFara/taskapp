@@ -23,6 +23,7 @@
   // The frame: sidebar and top bar are one field, the page is a sheet set into it, the issue panel docks inside the sheet.
   let {
     sidebar,
+    tabBar,
     panel,
     children,
     crumb = [],
@@ -30,7 +31,7 @@
     onsearch,
     route = '',
     focus = false,
-  }: { sidebar?: Snippet; panel?: Snippet; children: Snippet; crumb?: { label: string; href?: string }[]; panelOpen?: boolean; onsearch?: () => void; route?: string; focus?: boolean } = $props();
+  }: { sidebar?: Snippet; tabBar?: Snippet; panel?: Snippet; children: Snippet; crumb?: { label: string; href?: string }[]; panelOpen?: boolean; onsearch?: () => void; route?: string; focus?: boolean } = $props();
 
   let sync = $state<SyncStatus | null>(null);
   const syncError = $derived(
@@ -144,6 +145,7 @@
   </aside>
   <div class="sheet" bind:this={sheet} data-panel={panelOpen ? '' : undefined}>
     <div class="main">
+      {@render tabBar?.()}
       <main bind:this={mainEl}>{@render children()}</main>
       <RowDialogHost />
       <ShutdownPanel />

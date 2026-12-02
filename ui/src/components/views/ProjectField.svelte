@@ -47,7 +47,7 @@
 {/if}
 
 <style>
-  .t { display: inline-flex; align-items: center; gap: var(--s-3); min-width: 0; flex-wrap: wrap; }
+  .t { display: inline-flex; align-items: center; gap: var(--s-3); min-width: 0; white-space: nowrap; }
   .m { color: var(--muted); }
   .n { font-variant-numeric: tabular-nums; }
 </style>

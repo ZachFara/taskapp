@@ -10,6 +10,7 @@
   import { motion, setSpeed, type Speed } from '../../lib/motion.svelte';
   import { linkPrompt, setLinkPrompt } from '../../lib/linkPrompt.svelte';
   import { setTooltips, tooltips } from '../../lib/tooltips.svelte';
+  import { changeToasts, setChangeToasts } from '../../lib/changeToasts.svelte';
   import Switch from '../../ui/Switch.svelte';
   import { estimationItems, scaleItems } from '../insights/estimation';
 
@@ -148,6 +149,11 @@
       <span>Show tooltips</span>
       <Switch label="Show tooltips" bind:checked={() => tooltips.show, setTooltips} />
       <span class="st-hint">Name and shortcut on hover, for this device only (the other optional features are on the Features page). Off by default; every shortcut is still listed in the command menu. Applies at once.</span>
+    </div>
+    <div class="st-field">
+      <span>Show a notification after each change</span>
+      <Switch label="Show a notification after each change" bind:checked={() => changeToasts.on, setChangeToasts} />
+      <span class="st-hint">The "Edited MIT-1 · Undo" message. Off hides it; errors and the result of pressing undo or redo still show, and ⌘Z still works. For this device only. On by default; applies at once.</span>
     </div>
     <div class="st-field">
       <span>Ask for the solution link</span>
