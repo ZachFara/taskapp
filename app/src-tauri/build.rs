@@ -6,9 +6,19 @@ fn main() {
     // placeholder; a release build must come after scripts/build-helper.sh, so it fails instead.
     let triple = std::env::var("TARGET").expect("TARGET");
     let helper = std::path::PathBuf::from(format!("binaries/reminders-helper-{triple}"));
-    if std::env::var("PROFILE").is_ok_and(|p| p != "release") && !helper.exists() {
-        std::fs::create_dir_all("binaries").expect("create binaries");
-        std::fs::write(&helper, []).expect("write helper placeholder");
+    if std::env::var("PROFILE").is_ok_and(|p| p != "release") {
+        if !helper.exists() {
+            std::fs::create_dir_all("binaries").expect("create binaries");
+            std::fs::write(&helper, []).expect("write helper placeholder");
+        }
+    } else {
+        // The placeholder is empty, so a leftover one must not be bundled into a release.
+        let size = std::fs::metadata(&helper).map_or(0, |m| m.len());
+        assert!(
+            size > 0,
+            "{} is missing or empty: run scripts/build-helper.sh before a release build",
+            helper.display()
+        );
     }
     tauri_build::build();
 }
