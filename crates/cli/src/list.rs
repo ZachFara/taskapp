@@ -32,6 +32,18 @@ pub struct ListArgs {
     /// Label name; issues with any of the given labels.
     #[arg(long, value_delimiter = ',')]
     label: Vec<String>,
+    /// Newest first by created or updated time instead of by priority.
+    #[arg(long, value_enum)]
+    sort: Option<SortBy>,
+    /// Show at most this many issues.
+    #[arg(long)]
+    limit: Option<usize>,
+}
+
+#[derive(clap::ValueEnum, Clone, Copy)]
+enum SortBy {
+    Created,
+    Updated,
 }
 
 fn cond(field: &str, op: &str, ids: &[i64]) -> Value {
@@ -124,10 +136,15 @@ pub async fn run(db: &Db, args: &ListArgs) -> Result<Value> {
     .map_err(|e| Error::Invalid(e.to_string()))?;
     let mut rows = views::query(db, &def).await?;
     let number = |key: &str| key.rsplit('-').next().and_then(|n| n.parse::<u32>().ok());
-    rows.sort_by_key(|i| (i.priority == 0, i.priority, number(&i.key)));
+    match args.sort {
+        Some(SortBy::Created) => rows.sort_by_key(|i| std::cmp::Reverse(i.created_at)),
+        Some(SortBy::Updated) => rows.sort_by_key(|i| std::cmp::Reverse(i.updated_at)),
+        None => rows.sort_by_key(|i| (i.priority == 0, i.priority, number(&i.key))),
+    }
     let names = Names::load(db).await?;
     Ok(rows
         .iter()
+        .take(args.limit.unwrap_or(usize::MAX))
         .map(|i| {
             json!({
                 "key": i.key,
@@ -135,10 +152,17 @@ pub async fn run(db: &Db, args: &ListArgs) -> Result<Value> {
                 "status": names.status(i),
                 "project": names.project(i),
                 "labels": names.labels(i),
+                "created": stamp(i.created_at),
+                "updated": stamp(i.updated_at),
                 "title": i.title,
             })
         })
         .collect())
+}
+
+/// RFC 3339 UTC to the microsecond, the precision the database keeps.
+fn stamp(t: chrono::DateTime<chrono::Utc>) -> String {
+    t.to_rfc3339_opts(chrono::SecondsFormat::Micros, true)
 }
 
 /// Display names for the ids on an issue, so readers need no id lookups.
