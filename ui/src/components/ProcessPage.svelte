@@ -209,21 +209,21 @@
     <Skeleton />
   {:else if current}
     <article class="card" aria-label={current.key}>
-      <ul class="actions" aria-label="Choices">
+      <div class="side" role="group" aria-label="Choices"><ul class="actions">
         {#each choices as c (c.id)}
           <li>
             <button type="button" class="act {c.variant ?? ''}" aria-pressed={c.mode ? mode === c.mode : undefined} onclick={c.go}>
               <Icon name={c.icon} />
               <span class="name">{c.name}</span>
-              <span class="key"><Kbd keys={c.kbd} /></span>
+              <span class="cap"><Kbd keys={c.kbd} /></span>
               {#if hintOf(c)}<span class="hint">{hintOf(c)}</span>{/if}
             </button>
           </li>
         {/each}
-      </ul>
+      </ul></div>
 
       <div class="work">
-      <p class="ref">{current.key}</p>
+      <p class="key">{current.key}</p>
       <TextInput label="Title" bind:value={title} onchange={saveTitle} />
       <Description issue={current} {save} bind:editing={editingDescription} />
 
@@ -287,7 +287,7 @@
   .card { display: grid; gap: var(--s-5); padding: var(--s-6); border: 1px solid var(--border); border-radius: var(--r-sheet); background: var(--card); }
   .card { grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); }
   .work { display: grid; gap: var(--s-5); align-content: start; min-width: 0; }
-  .ref { margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+  .key { margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
   .actions { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); align-content: start; }
   .act { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--r-pop); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
   .act:hover, .act[aria-pressed='true'] { background: var(--raised); }
