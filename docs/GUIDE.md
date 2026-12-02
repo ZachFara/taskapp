@@ -921,6 +921,8 @@ registry, or when a row names an unknown command. Rows whose first cell is not a
 | `process.project` | Process: set project (stay on this issue) | `shift+a` | Pick a project and set it; the issue stays in the Inbox so you can still choose Done, Backlog or Next. |
 | `process.comment` | Process: add a comment (stay on this issue) | `shift+m` | Type a comment and add it; it shows under the issue, which stays in the Inbox. |
 | `process.someday` | Process: someday | `b` | Set status Someday. |
+| `process.consideration` | Process: consideration | `shift+x` | Set status Consideration (only where the workspace has it). |
+| `process.reminder` | Process: reminder | `shift+r` | Set status Reminder (only where the workspace has it). |
 | `process.trash` | Process: trash (archive) | `q` | Archive the issue. |
 | `process.skip` | Process: skip to the next issue | `shift+arrowright` | Show the next issue without changing this one. |
 | `process.back` | Process: back to the previous issue | `shift+arrowleft` | Show the previous issue you have not processed. |
