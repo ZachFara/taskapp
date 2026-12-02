@@ -483,3 +483,84 @@ async fn cycle_series_follows_membership_and_ignores_work_done_before_the_cycle(
     );
     Ok(())
 }
+
+fn at_hour(day: u32, h: u32) -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 1, day, h, 0, 0).unwrap()
+}
+
+/// (day, hour, completed) of each step on `day`.
+fn steps_on(s: &ProgressSeries, day: u32) -> Vec<(f64, f64)> {
+    s.steps
+        .iter()
+        .filter(|p| p.date == d(day))
+        .map(|p| (p.hour, p.completed))
+        .collect()
+}
+
+#[tokio::test]
+async fn two_issues_finished_the_same_day_rise_at_their_own_times() -> R {
+    let w = world().await?;
+    let a = w.issue(1, None, None).await?;
+    let b = w.issue(1, None, None).await?;
+    w.status(a, DONE, at_hour(3, 9)).await?;
+    w.status(b, DONE, at_hour(3, 17)).await?;
+    let s = w.series(Measure::Count, 1, 5).await?;
+    assert_eq!(steps_on(&s, 3), vec![(9.0, 1.0), (17.0, 2.0)]);
+    // The first step is the state when the range opens; the daily rows are unchanged.
+    assert_eq!(s.steps[0].date, d(1));
+    assert_eq!(s.steps[0].hour, 0.0);
+    assert_eq!(rows(&s)[2], (3, 2.0, 2.0, 2.0));
+    Ok(())
+}
+
+#[tokio::test]
+async fn step_times_are_in_the_workspace_zone() -> R {
+    let w = world().await?;
+    settings::set(&w.db, "timezone", &"America/Los_Angeles").await?;
+    let a = w.issue(1, None, None).await?;
+    w.status(a, DONE, at_hour(3, 17)).await?;
+    let s = w.series(Measure::Count, 1, 5).await?;
+    assert_eq!(steps_on(&s, 3), vec![(9.0, 1.0)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_long_range_keeps_daily_points_only() -> R {
+    let w = world().await?;
+    w.issue(1, None, None).await?;
+    let s = insights::progress_on(
+        &w.db,
+        ProgressScope::Project(w.project),
+        Measure::Count,
+        Some(d(1)),
+        Some(d(1) + chrono::Duration::days(60)),
+        d(28),
+    )
+    .await?;
+    assert_eq!(s.steps, []);
+    Ok(())
+}
+
+#[tokio::test]
+async fn step_times_follow_the_clock_across_a_spring_forward() -> R {
+    let w = world().await?;
+    settings::set(&w.db, "timezone", &"America/Los_Angeles").await?;
+    let a = w.issue(1, None, None).await?;
+    // Clocks jumped at 10:00 UTC on 2026-03-08, so 12:00 UTC is 05:00 PDT, not 04:00.
+    w.status(a, DONE, Utc.with_ymd_and_hms(2026, 3, 8, 12, 0, 0).unwrap())
+        .await?;
+    let march = |day| NaiveDate::from_ymd_opt(2026, 3, day).unwrap_or_default();
+    let s = insights::progress_on(
+        &w.db,
+        ProgressScope::Project(w.project),
+        Measure::Count,
+        Some(march(7)),
+        Some(march(9)),
+        march(9),
+    )
+    .await?;
+    let done: Vec<_> = s.steps.iter().filter(|p| p.completed > 0.5).collect();
+    assert_eq!((done[0].date, done[0].hour), (march(8), 5.0));
+    assert_eq!(s.days[1].completed, 1.0);
+    Ok(())
+}

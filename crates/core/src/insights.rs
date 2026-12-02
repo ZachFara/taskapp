@@ -2,50 +2,55 @@
 //! started and completed. Nothing is stored; every call replays the status and points/estimate changes of the
 //! issues in scope. Membership is who is in scope now, and an issue counts from the day it was created.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, ops::Range};
 
-use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;
 use sqlx::Row;
 
 use crate::{
-    Db, Error, Measure, ProgressDay, ProgressScope, ProgressSeries, Result, StatusCategory,
-    VelocityPeriod, cycles, projects, statuses::parse_category, views, workspace,
+    Db, Error, Measure, ProgressDay, ProgressScope, ProgressSeries, ProgressStep, Result,
+    StatusCategory, VelocityPeriod, cycles, projects, statuses::parse_category, views, workspace,
 };
 
 const MAX_DAYS: i64 = 1100;
+/// Ranges up to this long also get a point per change; longer ones stay daily so the series stays small.
+const STEP_DAYS: i64 = 45;
 
-/// One issue's state over time; each `Vec` holds (local day, value from then on), oldest first.
+/// One issue's state over time; each `Vec` holds (when, value from then on), oldest first.
 struct Timeline {
-    created: NaiveDate,
+    created: DateTime<Utc>,
     category0: StatusCategory,
-    category: Vec<(NaiveDate, StatusCategory)>,
+    category: Vec<(DateTime<Utc>, StatusCategory)>,
     value0: f64,
-    value: Vec<(NaiveDate, f64)>,
+    value: Vec<(DateTime<Utc>, f64)>,
     /// Whether the issue is in the scope's cycle; always true for other scopes.
     member0: bool,
-    member: Vec<(NaiveDate, bool)>,
-    /// A cycle's days (first included, last excluded) on which the issue only carries work finished before the cycle.
-    carried: Option<(NaiveDate, NaiveDate)>,
+    member: Vec<(DateTime<Utc>, bool)>,
+    /// The span (both ends excluded) from a cycle's start in which the issue only carries work finished before it.
+    carried: Option<Range<DateTime<Utc>>>,
 }
 
-fn latest<T: Copy>(initial: T, events: &[(NaiveDate, T)], day: NaiveDate) -> T {
+fn latest<T: Copy>(initial: T, events: &[(DateTime<Utc>, T)], at: DateTime<Utc>) -> T {
     events
         .iter()
         .rev()
-        .find(|(d, _)| *d <= day)
+        .find(|(t, _)| *t <= at)
         .map_or(initial, |e| e.1)
 }
 
 impl Timeline {
-    /// (scope, started, completed) of this issue at the end of `day`.
-    fn at(&self, day: NaiveDate) -> (f64, f64, f64) {
-        let carried = self.carried.is_some_and(|(a, b)| a <= day && day < b);
-        if day < self.created || carried || !latest(self.member0, &self.member, day) {
+    /// (scope, started, completed) of this issue at the instant `at`.
+    fn at(&self, at: DateTime<Utc>) -> (f64, f64, f64) {
+        let carried = self
+            .carried
+            .as_ref()
+            .is_some_and(|r| r.start < at && at < r.end);
+        if at < self.created || carried || !latest(self.member0, &self.member, at) {
             return (0.0, 0.0, 0.0);
         }
-        let v = latest(self.value0, &self.value, day);
-        match latest(self.category0, &self.category, day) {
+        let v = latest(self.value0, &self.value, at);
+        match latest(self.category0, &self.category, at) {
             // Canceled work leaves the scope instead of lowering the percentage forever.
             StatusCategory::Canceled => (0.0, 0.0, 0.0),
             StatusCategory::Completed => (v, v, v),
@@ -55,9 +60,24 @@ impl Timeline {
     }
 }
 
-fn totals(tls: &[Timeline], day: NaiveDate) -> (f64, f64, f64) {
+/// The last instant of a local day; the zone decides where midnight falls, so a DST day is 23 or 25 hours long.
+fn day_end(tz: Tz, day: NaiveDate) -> DateTime<Utc> {
+    let midnight = (day + Duration::days(1)).and_time(chrono::NaiveTime::MIN);
+    let at = tz
+        .from_local_datetime(&midnight)
+        .earliest()
+        .or_else(|| tz.from_local_datetime(&midnight).latest())
+        .map_or_else(|| midnight.and_utc(), |t| t.with_timezone(&Utc));
+    at - Duration::microseconds(1)
+}
+
+fn totals(tls: &[Timeline], tz: Tz, day: NaiveDate) -> (f64, f64, f64) {
+    totals_at(tls, day_end(tz, day))
+}
+
+fn totals_at(tls: &[Timeline], at: DateTime<Utc>) -> (f64, f64, f64) {
     tls.iter().fold((0.0, 0.0, 0.0), |a, t| {
-        let b = t.at(day);
+        let b = t.at(at);
         (a.0 + b.0, a.1 + b.1, a.2 + b.2)
     })
 }
@@ -192,17 +212,18 @@ fn timeline_of(k: &Known, r: &sqlx::sqlite::SqliteRow) -> Result<Timeline> {
         .unwrap_or(r.try_get(1)?));
     let category: Vec<_> = status_events
         .iter()
-        .filter_map(|e| Some((local(e.0, tz), cat(status_id(&e.2)?))))
+        .filter_map(|e| Some((e.0, cat(status_id(&e.2)?))))
         .collect();
     let carried = cycle.and_then(|(_, start)| {
-        let before = latest(category0, &category, start - Duration::days(1));
+        let opens = day_end(tz, start - Duration::days(1));
+        let before = latest(category0, &category, opens);
         (before == StatusCategory::Completed).then(|| {
-            let reopened = category.iter().map(|e| e.0).find(|d| *d >= start);
-            (start, reopened.unwrap_or(NaiveDate::MAX))
+            let reopened = category.iter().map(|e| e.0).find(|t| *t > opens);
+            opens..reopened.unwrap_or(DateTime::<Utc>::MAX_UTC)
         })
     });
     Ok(Timeline {
-        created: local(r.try_get(4)?, tz),
+        created: r.try_get(4)?,
         category0,
         category,
         member0: in_cycle(match cycle_events.first() {
@@ -211,7 +232,7 @@ fn timeline_of(k: &Known, r: &sqlx::sqlite::SqliteRow) -> Result<Timeline> {
         }),
         member: cycle_events
             .iter()
-            .map(|e| (local(e.0, tz), in_cycle(status_id(&e.2))))
+            .map(|e| (e.0, in_cycle(status_id(&e.2))))
             .collect(),
         carried,
         value0: value_events
@@ -219,7 +240,7 @@ fn timeline_of(k: &Known, r: &sqlx::sqlite::SqliteRow) -> Result<Timeline> {
             .map_or(current, |e| number(e.1.as_deref())),
         value: value_events
             .iter()
-            .map(|e| (local(e.0, tz), number(e.2.as_deref())))
+            .map(|e| (e.0, number(e.2.as_deref())))
             .collect(),
     })
 }
@@ -274,10 +295,11 @@ async fn default_range(
     db: &Db,
     scope: ProgressScope,
     tls: &[Timeline],
+    tz: Tz,
     today: NaiveDate,
 ) -> Result<(NaiveDate, NaiveDate)> {
     let activity = || {
-        let first = tls.iter().map(|t| t.created).min();
+        let first = tls.iter().map(|t| local(t.created, tz)).min();
         let last = tls
             .iter()
             .flat_map(|t| {
@@ -286,7 +308,8 @@ async fn default_range(
                     .chain(t.category.iter().map(|e| e.0))
                     .chain(t.value.iter().map(|e| e.0))
             })
-            .max();
+            .max()
+            .map(|t| local(t, tz));
         first.zip(last).unwrap_or((today, today))
     };
     Ok(match scope {
@@ -323,7 +346,7 @@ pub async fn progress_on(
 ) -> Result<ProgressSeries> {
     let tz = zone(db).await?;
     let tls = timelines(db, scope, measure, tz).await?;
-    let (dfrom, dto) = default_range(db, scope, &tls, today).await?;
+    let (dfrom, dto) = default_range(db, scope, &tls, tz, today).await?;
     let (from, to) = (from.unwrap_or(dfrom), to.unwrap_or(dto));
     if to < from {
         return Err(Error::Invalid(format!(
@@ -339,7 +362,7 @@ pub async fn progress_on(
         .iter_days()
         .take_while(|d| *d <= to)
         .map(|date| {
-            let (scope, started, completed) = totals(&tls, date);
+            let (scope, started, completed) = totals(&tls, tz, date);
             ProgressDay {
                 date,
                 scope,
@@ -348,12 +371,56 @@ pub async fn progress_on(
             }
         })
         .collect();
+    let steps = if (to - from).num_days() < STEP_DAYS {
+        steps(&tls, tz, from, to)
+    } else {
+        Vec::new()
+    };
     Ok(ProgressSeries {
         days,
+        steps,
         measure,
         from,
         to,
     })
+}
+
+/// The totals when the range opens, then just after each change inside it.
+fn steps(tls: &[Timeline], tz: Tz, from: NaiveDate, to: NaiveDate) -> Vec<ProgressStep> {
+    let (open, close) = (day_end(tz, from - Duration::days(1)), day_end(tz, to));
+    let mut moments: Vec<_> = tls
+        .iter()
+        .flat_map(|t| {
+            let (c, v, m) = (&t.category, &t.value, &t.member);
+            [t.created]
+                .into_iter()
+                .chain(c.iter().map(|e| e.0))
+                .chain(v.iter().map(|e| e.0))
+                .chain(m.iter().map(|e| e.0))
+        })
+        .filter(|t| open < *t && *t <= close)
+        .collect();
+    moments.sort();
+    moments.dedup();
+    std::iter::once(open)
+        .chain(moments)
+        .map(|at| {
+            let (scope, started, completed) = totals_at(tls, at);
+            let t = at.with_timezone(&tz);
+            ProgressStep {
+                // The opening instant is the last of the day before; it is drawn at the range's first midnight.
+                date: if at == open { from } else { t.date_naive() },
+                hour: if at == open {
+                    0.0
+                } else {
+                    f64::from(t.num_seconds_from_midnight()) / 3600.0
+                },
+                scope,
+                started,
+                completed,
+            }
+        })
+        .collect()
 }
 
 /// Totals per local day for the issues in `scope`. Without `from` and `to` the range is the scope's own dates.
@@ -421,7 +488,7 @@ pub async fn velocity_on(
         .map(|(start, end, label)| {
             // Net of reopened work, so a period never reports less than nothing.
             let completed =
-                (totals(&tls, end).2 - totals(&tls, start - Duration::days(1)).2).max(0.0);
+                (totals(&tls, tz, end).2 - totals(&tls, tz, start - Duration::days(1)).2).max(0.0);
             VelocityPeriod {
                 start,
                 end,

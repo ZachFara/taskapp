@@ -1951,9 +1951,21 @@ export type ProgressScope = ({ Project: ProjectId }) & { Cycle?: never; View?: n
 
 export type ProgressSeries = {
 	days: ProgressDay[],
+	/**  One step per change for a range of up to 45 days (the state at the start, then each change); empty for longer ranges. */
+	steps?: ProgressStep[],
 	measure: Measure,
 	from: string,
 	to: string,
+};
+
+/**  The totals just after one change, for a chart that rises when the work happened instead of once a day. */
+export type ProgressStep = {
+	date: string,
+	/**  Hours into the local day, 0 up to 24. */
+	hour: number | null,
+	scope: number | null,
+	started: number | null,
+	completed: number | null,
 };
 
 export type Project = {

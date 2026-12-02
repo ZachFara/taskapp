@@ -489,7 +489,10 @@ async fn insights(db: &Db, cmd: InsightsCmd) -> Result<Value> {
                 from.as_deref().map(date).transpose()?,
                 to.as_deref().map(date).transpose()?,
             );
-            val(insights::progress(db, scope, measure, from, to).await?)
+            let mut series = insights::progress(db, scope, measure, from, to).await?;
+            // The per-change steps are for charts; a daily table is what a terminal wants.
+            series.steps.clear();
+            val(series)
         }
         InsightsCmd::Velocity { scope: s, periods } => {
             let (scope, measure) = scope(db, &s).await?;
