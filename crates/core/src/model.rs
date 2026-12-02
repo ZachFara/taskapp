@@ -932,9 +932,23 @@ pub struct ProgressDay {
     pub completed: f64,
 }
 
+/// The totals just after one change, for a chart that rises when the work happened instead of once a day.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct ProgressStep {
+    pub date: NaiveDate,
+    /// Hours into the local day, 0 up to 24.
+    pub hour: f64,
+    pub scope: f64,
+    pub started: f64,
+    pub completed: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct ProgressSeries {
     pub days: Vec<ProgressDay>,
+    /// One step per change for a range of up to 45 days (the state at the start, then each change); empty for longer ranges.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<ProgressStep>,
     pub measure: Measure,
     pub from: NaiveDate,
     pub to: NaiveDate,

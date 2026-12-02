@@ -2,13 +2,13 @@
   import { onMount } from 'svelte';
   import BarChart from '../charts/BarChart.svelte';
   import ProgressChart from '../charts/ProgressChart.svelte';
-  import type { Day } from '../charts/geometry';
+  import type { Day, Step } from '../charts/geometry';
   import IconButton from '../../ui/IconButton.svelte';
   import Select from '../../ui/Select.svelte';
   import { loadConfig, saveConfig, type Config } from './config';
   import { formatFor, measuresFor, readEstimation, unitOf } from './estimation';
   import { insightsApi, type Measure, type Period, type Scope } from './insightsApi';
-  import { progressToToday, today, trim } from './series';
+  import { progressToToday, today, trim, hourNow } from './series';
 
   // The right-hand panel: headline numbers, one chart, and three choices that are remembered per view, project or
   // cycle. The host decides when it is open; it is closed by default.
@@ -36,6 +36,8 @@
   let days = $state<Day[] | null>(null);
   let periods = $state<Period[]>([]);
   let now = $state('');
+  let hour = $state(0);
+  let steps = $state<Step[]>();
   let width = $state<number | null>(null);
   let seq = 0;
 
@@ -45,6 +47,7 @@
     allowed = measuresFor((await readEstimation()).estimation);
     cfg = await loadConfig(kind, id, allowed);
     now = await today();
+    hour = await hourNow();
   });
   // One effect for both queries: a change of config (or of the entity) refetches, and a late answer is dropped.
   $effect(() => {
@@ -55,6 +58,7 @@
     void Promise.all([progressToToday(scope, measure, range, now), insightsApi.velocity(scope, measure, 8)]).then(([p, v]) => {
       if (mine !== seq) return;
       days = p ? trim(p.days) : [];
+      steps = p?.steps;
       periods = v;
     });
   });
@@ -111,7 +115,7 @@
     {#if cfg?.chart === 'bars'}
       <BarChart {bars} unit={unitOf(m)} title="Completed per week" format={fmt} />
     {:else}
-      <ProgressChart {days} measure={m} unit={unitOf(m)} kind={cfg?.chart === 'stacked' ? 'stacked' : 'burnup'} today={now} {ideal} format={fmt} />
+      <ProgressChart {days} {steps} nowHour={hour} measure={m} unit={unitOf(m)} kind={cfg?.chart === 'stacked' ? 'stacked' : 'burnup'} today={now} {ideal} format={fmt} />
     {/if}
   </section>
 

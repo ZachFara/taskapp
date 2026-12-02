@@ -43,6 +43,16 @@ describe('ProgressChart', () => {
     // completed stops at today: its last point sits on the today line
     expect(document.querySelector('path.completed')!.getAttribute('d')).toMatch(/L218 [\d.]+$/);
   });
+  it('rises at the hour of each change when steps are given, and puts today at the time of day', async () => {
+    const at = (hour: number, completed: number) => ({ date: '2026-11-03', hour, scope: 14, started: 8, completed });
+    const steps = [{ date: '2026-11-01', hour: 0, scope: 10, started: 2, completed: 0 }, at(9, 3), at(17, 4)];
+    await show(ProgressChart, { days, steps, measure: 'points', unit: 'points', today: '2026-11-03', nowHour: 20 });
+    expect(document.querySelector('line.today')!.getAttribute('x1')).toBe('295.5');
+    const d = document.querySelector('path.completed')!.getAttribute('d')!;
+    expect(d).toContain('252.9');
+    expect(d).toContain('283.9');
+    expect(d).toMatch(/L295.5 [\d.]+$/);
+  });
   it('draws the ideal line only when asked', async () => {
     await show(ProgressChart, { days, measure: 'points', unit: 'points' });
     expect(document.querySelector('line.ideal')).toBeNull();

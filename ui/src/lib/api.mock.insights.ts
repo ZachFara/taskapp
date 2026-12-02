@@ -1,5 +1,5 @@
 // Port of crates/core/src/insights.rs: progress rebuilt from the change history, one local day at a time.
-import type { Change, Issue, Measure, ProgressSeries, Status, VelocityPeriod } from './bindings';
+import type { Change, Issue, Measure, ProgressSeries, ProgressStep, Status, VelocityPeriod } from './bindings';
 
 type Cat = Status['category'];
 type Timeline = {
@@ -16,11 +16,23 @@ export const addDays = (date: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 export const localDay = (iso: string, tz: string) => new Date(iso).toLocaleDateString('sv', { timeZone: tz });
+const iso = (iso: string) => new Date(iso).toISOString();
+const wall = (ms: number, tz: string) => new Date(ms).toLocaleString('sv', { timeZone: tz }).replace(' ', 'T');
+/** The instant a local day starts in `tz`. */
+const midnight = (day: string, tz: string) => {
+  const want = Date.parse(`${day}T00:00:00Z`);
+  let t = want;
+  for (let k = 0; k < 2; k++) t -= Date.parse(`${wall(t, tz)}Z`) - want;
+  return t;
+};
 
 const latest = <T>(initial: T, events: [string, T][], day: string): T => [...events].reverse().find(([d]) => d <= day)?.[1] ?? initial;
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 
-export function timelines(issues: Issue[], changes: Change[], statuses: Status[], measure: Measure, tz: string, cycle?: { id: number; start: string }): Timeline[] {
+export function timelines(issues: Issue[], changes: Change[], statuses: Status[], measure: Measure, tz: string, cycle?: { id: number; start: string }, exact = false): Timeline[] {
+  // `exact` keys every change by its instant instead of its local day, for the per-change steps.
+  const key = (at: string) => (exact ? iso(at) : localDay(at, tz));
+  const open = exact && cycle ? new Date(midnight(cycle.start, tz) + 1).toISOString() : null;
   const cat = (id: number): Cat => statuses.find((s) => s.id === id)?.category ?? 'Backlog';
   const field = { points: 'points', time: 'estimate_minutes', count: '' }[measure];
   const mine = changes
@@ -30,19 +42,19 @@ export function timelines(issues: Issue[], changes: Change[], statuses: Status[]
     const of = (f: string) => mine.filter((c) => c.entity_id === String(i.id) && c.field === f);
     const [status, value, moves] = [of('status_id'), of(field), of('cycle_id')];
     const inCycle = (v: unknown) => !cycle || v === cycle.id;
-    const cats: [string, Cat][] = status.flatMap((c) => (typeof c.new_value === 'number' ? [[localDay(c.at, tz), cat(c.new_value)] as [string, Cat]] : []));
+    const cats: [string, Cat][] = status.flatMap((c) => (typeof c.new_value === 'number' ? [[key(c.at), cat(c.new_value)] as [string, Cat]] : []));
     const cat0 = cat(typeof status[0]?.old_value === 'number' ? status[0].old_value : i.status_id);
-    const before = cycle ? latest(cat0, cats, addDays(cycle.start, -1)) : null;
+    const before = cycle ? latest(cat0, cats, exact ? new Date(midnight(cycle.start, tz) - 1).toISOString() : addDays(cycle.start, -1)) : null;
     const current = measure === 'points' ? (i.points ?? 0) : measure === 'time' ? (i.estimate_minutes ?? 0) : 1;
     return {
-      created: localDay(i.created_at, tz),
+      created: key(i.created_at),
       cat0,
       cat: cats,
       member0: inCycle(moves.length ? moves[0].old_value : i.cycle_id),
-      member: moves.map((c) => [localDay(c.at, tz), inCycle(c.new_value)] as [string, boolean]),
-      carried: cycle && before === 'Completed' ? [cycle.start, cats.find(([d]) => d >= cycle.start)?.[0] ?? '9999-12-31'] : null,
+      member: moves.map((c) => [key(c.at), inCycle(c.new_value)] as [string, boolean]),
+      carried: cycle && before === 'Completed' ? [open ?? cycle.start, cats.find(([d]) => d >= (open ?? cycle.start))?.[0] ?? '9999-12-31'] : null,
       value0: value.length ? num(value[0].old_value) : current,
-      value: value.map((c) => [localDay(c.at, tz), num(c.new_value)] as [string, number]),
+      value: value.map((c) => [key(c.at), num(c.new_value)] as [string, number]),
     };
   });
 }
@@ -67,13 +79,33 @@ export function activity(tls: Timeline[], today: string): [string, string] {
   return [tls.map((t) => t.created).sort()[0], days.sort().at(-1)!];
 }
 
-export function series(tls: Timeline[], measure: Measure, from: string, to: string): ProgressSeries {
+const STEP_DAYS = 45;
+/** The totals when the range opens, then just after each change in it (ranges under 45 days only). */
+function steps(exact: Timeline[], tz: string, from: string, to: string): ProgressStep[] {
+  const [lo, hi] = [midnight(from, tz), midnight(addDays(to, 1), tz)];
+  const moments = [...new Set(exact.flatMap((t) => [t.created, ...t.cat.map((e) => e[0]), ...t.value.map((e) => e[0]), ...t.member.map((e) => e[0])]))]
+    .filter((m) => Date.parse(m) >= lo && Date.parse(m) < hi)
+    .sort();
+  const state = (at: string) => totals(exact, at);
+  const [scope, started, completed] = state(new Date(lo - 1).toISOString());
+  const out: ProgressStep[] = [{ date: from, hour: 0, scope, started, completed }];
+  for (const m of moments) {
+    const [date, time] = wall(Date.parse(m), tz).split('T');
+    const [h, mi, se] = time.split(':').map(Number);
+    const [sc, st, co] = state(m);
+    out.push({ date, hour: (h * 3600 + mi * 60 + se) / 3600, scope: sc, started: st, completed: co });
+  }
+  return out;
+}
+
+export function series(tls: Timeline[], measure: Measure, from: string, to: string, exact?: Timeline[], tz = 'UTC'): ProgressSeries {
   const days = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const [scope, started, completed] = totals(tls, date);
     days.push({ date, scope, started, completed });
   }
-  return { days, measure, from, to };
+  const long = (Date.parse(to) - Date.parse(from)) / 86_400_000 >= STEP_DAYS;
+  return { days, ...(exact && !long ? { steps: steps(exact, tz, from, to) } : {}), measure, from, to };
 }
 
 /** Weeks start on Monday. Spans are cycles that have started (last `n`), else the last `n` weeks. */

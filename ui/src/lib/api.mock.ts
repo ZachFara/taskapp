@@ -216,7 +216,9 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     }
   };
   const choices: Record<string, string[]> = { estimation: ['none', 'points', 'time', 'both'], point_scale: ['fibonacci', 'linear', 'powers', 'tshirt'] };
-  const now = () => new Date().toISOString();
+  // Never the same instant twice, like the backend's microsecond clock, so a series can tell two writes apart.
+  let tick = 0;
+  const now = () => new Date((tick = Math.max(Date.now(), tick + 1))).toISOString();
   // Issue history only, in the order the backend records it; other entities' history is not shown by any screen.
   const rec = (issue: number, field: string, old: Value, value: Value, source: Change['source'] = 'Ui') =>
     void changes.push({ id: next(changes), at: now(), source, entity: 'issue', entity_id: String(issue), field, old_value: old, new_value: value });
@@ -511,7 +513,8 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     const [first, last] = insights.activity(tls, now);
     const from = project ? (project.start_date ?? first) : own![0];
     const range: [string, string] = project ? [from, (project.target_date ?? last) > from ? (project.target_date ?? last) : from] : own!;
-    return { tls, range };
+    const exact = insights.timelines(s.issues.filter((i) => rows.includes(i)), changes, s.statuses, measure, workspace.timezone, 'Cycle' in scope ? { id: scope.Cycle, start: own![0] } : undefined, true);
+    return { tls, exact, range };
   };
   const blockedBy = () => {
     const m = new Map<number, number[]>();
@@ -985,7 +988,11 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
       },
       delete: async (id) => {
         remove(cycles, id, 'cycle');
-        s.issues.forEach((i) => i.cycle_id === id && (i.cycle_id = null));
+        for (const i of s.issues) {
+          if (i.cycle_id !== id) continue;
+          rec(i.id, 'cycle_id', id, null);
+          i.cycle_id = null;
+        }
         return null;
       },
     },
@@ -1271,11 +1278,11 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     },
     insights: {
       progress: async (scope, measure, from, to) => {
-        const { tls, range } = scoped(scope, measure);
+        const { tls, exact, range } = scoped(scope, measure);
         const [f, t] = [from ?? range[0], to ?? range[1]];
         if (t < f) fail('Invalid', `range ends (${t}) before it starts (${f})`);
         if ((Date.parse(t) - Date.parse(f)) / 86_400_000 >= insights.MAX_DAYS) fail('Invalid', `range ${f} to ${t} must be 1 to ${insights.MAX_DAYS} days`);
-        return insights.series(tls, measure, f, t);
+        return insights.series(tls, measure, f, t, exact, workspace.timezone);
       },
       velocity: async (scope, measure, periods) => {
         const { tls } = scoped(scope, measure);

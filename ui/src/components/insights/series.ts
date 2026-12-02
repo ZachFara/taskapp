@@ -7,6 +7,11 @@ import { insightsApi, type Measure, type Scope } from './insightsApi';
 const DAY = 86_400_000;
 /** Today in the workspace zone, as a day string. */
 export const today = async () => localDay(new Date(), await workspaceZone());
+/** Hours into today in the workspace zone. */
+export const hourNow = async () => {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: await workspaceZone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+  return h + m / 60;
+};
 const back = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) - n * DAY).toISOString().slice(0, 10);
 
 /** `auto` sends no bounds so the backend picks the entity's own dates; the rest count back from today. */

@@ -1,5 +1,6 @@
 // Pure chart maths: scales, paths, tick and label choices, and the text summary. No DOM, so it is tested directly.
 export type Day = { date: string; scope: number; started: number; completed: number };
+export type Step = Day & { hour: number };
 export type Box = { w: number; h: number; left: number; right: number; top: number; bottom: number };
 type Pt = [number, number];
 
@@ -60,6 +61,20 @@ export function step(p: Pt[], radius = 0): string {
 }
 export const area = (p: Pt[], base: number, draw: (p: Pt[]) => string = line) =>
   p.length ? `${draw(p)}L${r(p.at(-1)![0])} ${r(base)}L${r(p[0][0])} ${r(base)}Z` : '';
+
+/** The points to draw: one per change (x is the day index plus the hour of the day) when `steps` are given, else one per day.
+ *  The first point holds the state at the left edge, which `days` may start later than `steps` (it is trimmed). */
+export function timed(days: Day[], steps?: Step[]): (Day & { at: number })[] {
+  if (!steps?.length) return days.map((d, i) => ({ ...d, at: i }));
+  const out: (Day & { at: number })[] = [];
+  let before: Day = { date: '', scope: 0, started: 0, completed: 0 };
+  for (const s of steps) {
+    const i = days.findIndex((d) => d.date === s.date);
+    if (i < 0) before = s;
+    else out.push({ ...s, at: Math.min(days.length - 1, i + s.hour / 24) });
+  }
+  return [{ ...before, at: 0 }, ...out];
+}
 
 export const todayIndex = (days: Day[], today?: string) => {
   const i = today ? days.findIndex((d) => d.date === today) : -1;

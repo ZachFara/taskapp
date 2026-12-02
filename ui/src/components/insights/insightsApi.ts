@@ -1,9 +1,9 @@
 import { api } from '../../lib/api';
-import type { Day } from '../charts/geometry';
+import type { Day, Step } from '../charts/geometry';
 
 export type { Measure, ProgressScope as Scope } from '../../lib/bindings';
 import type { Measure, ProgressScope as Scope } from '../../lib/bindings';
-export type ProgressSeries = { days: Day[]; measure: Measure; from: string; to: string };
+export type ProgressSeries = { days: Day[]; steps?: Step[]; measure: Measure; from: string; to: string };
 export type Period = { start: string; end: string; label: string; completed: number };
 type Source = {
   progress: (scope: Scope, measure: Measure, from?: string, to?: string) => Promise<ProgressSeries | null>;
@@ -16,7 +16,8 @@ let injected: Source | null = null;
 const real: Source = {
   progress: async (scope, measure, from, to) => {
     const p = await api.insights.progress(scope, measure, from ?? null, to ?? null);
-    return { ...p, days: p.days.map((d) => ({ date: d.date, scope: d.scope ?? 0, started: d.started ?? 0, completed: d.completed ?? 0 })) };
+    const zero = <T extends { scope: number | null; started: number | null; completed: number | null }>(d: T) => ({ ...d, scope: d.scope ?? 0, started: d.started ?? 0, completed: d.completed ?? 0 });
+    return { ...p, days: p.days.map((d) => zero({ date: d.date, scope: d.scope, started: d.started, completed: d.completed })), steps: p.steps?.map((d) => zero({ ...d, hour: d.hour ?? 0 })) };
   },
   velocity: async (scope, measure, periods) =>
     (await api.insights.velocity(scope, measure, periods)).map((v) => ({ ...v, completed: v.completed ?? 0 })),

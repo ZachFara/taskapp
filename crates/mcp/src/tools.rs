@@ -518,9 +518,13 @@ impl Server {
     async fn insights_tool(&self, name: &str, a: &Value) -> Res<Value> {
         let (scope, measure) = (arg(a, "scope")?, arg(a, "measure")?);
         if name == "insights_progress" {
-            let done =
-                insights::progress(&self.db, scope, measure, opt(a, "from")?, opt(a, "to")?).await;
-            ok(&done.map_err(|e| ce(&e))?)
+            let mut done =
+                insights::progress(&self.db, scope, measure, opt(a, "from")?, opt(a, "to")?)
+                    .await
+                    .map_err(|e| ce(&e))?;
+            // The per-change steps are for charts; agents read the daily rows.
+            done.steps.clear();
+            ok(&done)
         } else {
             let done = insights::velocity(&self.db, scope, measure, arg(a, "periods")?).await;
             ok(&done.map_err(|e| ce(&e))?)

@@ -4,12 +4,14 @@
   import ChartTable from './ChartTable.svelte';
   import EmptyChart from './EmptyChart.svelte';
   import { fit } from './fit';
-  import { area, band, niceTicks, scales, spread, step, summary, todayIndex, xLabels, type Day } from './geometry';
+  import { area, band, niceTicks, scales, spread, step, summary, timed, todayIndex, xLabels, type Day, type Step } from './geometry';
 
   // Burn-up: scope (grey), started (light accent) and done (accent over a faint area) as soft steps, Linear's look.
   // `kind="stacked"` shows the same three numbers as bands. `days` is null while loading.
   let {
     days,
+    steps,
+    nowHour = 0,
     measure,
     unit,
     kind = 'burnup',
@@ -19,6 +21,10 @@
     format = (n: number) => String(Math.round(n * 10) / 10),
   }: {
     days: Day[] | null;
+    /** One point per change, so the lines rise when the work happened; without it each day is one point. */
+    steps?: Step[];
+    /** Hours into today, for the Today line. */
+    nowHour?: number;
     measure: string;
     unit: string;
     kind?: 'burnup' | 'stacked';
@@ -43,22 +49,27 @@
   const s = $derived(scales(list.length, top, box));
   const base = $derived(s.y(0));
   const mark = $derived(todayIndex(list, today));
-  // Only what has happened is drawn after the fact: after today there is no data, so the actual lines stop.
-  const upto = $derived(mark === null ? list.length : mark + 1);
-  const pts = (pick: (d: Day) => number, n = list.length) => list.slice(0, n).map((d, i) => [s.x(i), s.y(pick(d))] as [number, number]);
-  const scope = $derived(pts((d) => d.scope));
-  const started = $derived(pts((d) => d.started, upto));
-  const done = $derived(pts((d) => d.completed, upto));
+  // Only what has happened is drawn after the fact: after today there is no data, so the actual lines stop there.
+  const at = $derived(steps?.length && mark !== null ? Math.min(list.length - 1, mark + nowHour / 24) : (mark ?? list.length - 1));
+  const all = $derived(timed(list, steps));
+  const live = $derived.by(() => {
+    const kept = all.filter((p) => p.at <= at);
+    return [...kept, { ...(kept.at(-1) ?? all[0]), at }];
+  });
+  const pts = (from: typeof all, pick: (d: Day) => number) => from.map((d) => [s.x(d.at), s.y(pick(d))] as [number, number]);
+  const scope = $derived(pts([...all, { ...all.at(-1)!, at: list.length - 1 }], (d) => d.scope));
+  const started = $derived(pts(live, (d) => d.started));
+  const done = $derived(pts(live, (d) => d.completed));
   // About one label per 64 px of plot, so a narrow panel does not run them together.
   const labels = $derived(xLabels(list.length, Math.max(2, Math.floor((w - box.left - box.right) / 64))));
 
-  const end = $derived(list[upto - 1]);
+  const end = $derived(live.at(-1)!);
   const marks = $derived.by(() => {
     if (!end) return [];
     const raw = [
       { text: `Scope ${format(list.at(-1)!.scope)}`, y: s.y(list.at(-1)!.scope), x: s.x(list.length - 1), tone: 'scope' },
-      ...(compact ? [] : [{ text: `Started ${format(end.started)}`, y: s.y(end.started), x: s.x(upto - 1), tone: 'started' }]),
-      { text: `Done ${format(end.completed)}`, y: s.y(end.completed), x: s.x(upto - 1), tone: 'done' },
+      ...(compact ? [] : [{ text: `Started ${format(end.started)}`, y: s.y(end.started), x: s.x(at), tone: 'started' }]),
+      { text: `Done ${format(end.completed)}`, y: s.y(end.completed), x: s.x(at), tone: 'done' },
     ];
     const ys = spread(raw.map((m) => m.y + 4), 13);
     return raw.map((m, i) => ({ ...m, y: ys[i] }));
@@ -101,9 +112,9 @@
         {/each}
 
         {#if kind === 'stacked'}
-          <path class="band b-done" d={band(done, list.slice(0, upto).map((_, i) => [s.x(i), base]))} />
+          <path class="band b-done" d={band(done, done.map(([x]) => [x, base]))} />
           <path class="band b-started" d={band(started, done)} />
-          <path class="band b-rest" d={band(scope.slice(0, upto), started)} />
+          <path class="band b-rest" d={band(pts(live, (d) => d.scope), started)} />
         {:else}
           {#if ideal}
             <line class="ideal" x1={s.x(0)} y1={base} x2={s.x(list.length - 1)} y2={s.y(idealEnd)} />
@@ -116,8 +127,8 @@
         {/if}
 
         {#if mark !== null}
-          <line class="today" x1={s.x(mark)} x2={s.x(mark)} y1={box.top - 4} y2={base} />
-          <text class="today-label" x={s.x(mark) + 4} y={box.top + 4}>Today</text>
+          <line class="today" x1={s.x(at)} x2={s.x(at)} y1={box.top - 4} y2={base} />
+          <text class="today-label" x={s.x(at) + 4} y={box.top + 4}>Today</text>
         {/if}
         {#if hover !== null}<line class="guide" x1={s.x(hover)} x2={s.x(hover)} y1={box.top} y2={base} />{/if}
         {#each marks as m (m.tone)}<text class={`end-label ${m.tone}`} x={m.x + 6} y={m.y}>{m.text}</text>{/each}

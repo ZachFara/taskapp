@@ -27,6 +27,8 @@ export function normalise(v: unknown, key = ''): unknown {
   // A stale row's day count follows the clock, like its since: the two sides run at different moments.
   if (v && typeof v === 'object' && 'nudge_days' in v && 'since' in v) return normalise({ ...v, days: '<days>' });
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normalise(x, k)]));
+  // A progress step's hour of day is the moment it ran; the step's day and totals are still compared.
+  if (key === 'hour' && typeof v === 'number') return '<time>';
   return isTime(key) && typeof v === 'string' ? '<time>' : v;
 }
 
