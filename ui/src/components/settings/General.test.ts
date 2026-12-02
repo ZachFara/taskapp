@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { changeToasts } from '../../lib/changeToasts.svelte';
 import { tooltips } from '../../lib/tooltips.svelte';
 import General from './General.svelte';
 import { field, mountSettings, pick, press, setField, statusText, toggle } from './testing';
@@ -85,6 +86,17 @@ describe('General', () => {
     await toggle(target, 'Show tooltips');
     expect(tooltips.show).toBe(false);
     expect(localStorage.getItem('cairn.showTooltips')).toBe('0');
+  });
+
+  it('change notifications are on by default; switching them off applies at once and is remembered on this device', async () => {
+    const { target } = await mountSettings(General);
+    expect(changeToasts.on).toBe(true);
+    await toggle(target, 'Show a notification after each change');
+    expect(changeToasts.on).toBe(false);
+    expect(localStorage.getItem('cairn.changeToasts')).toBe('0');
+    await toggle(target, 'Show a notification after each change');
+    expect(changeToasts.on).toBe(true);
+    expect(localStorage.getItem('cairn.changeToasts')).toBe('1');
   });
 
   it('picking a look applies it at once', async () => {

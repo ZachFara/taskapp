@@ -1,5 +1,6 @@
 import type { ErrorPayload } from '../lib/bindings';
 import { type Api, api } from '../lib/api';
+import { changeToasts } from '../lib/changeToasts.svelte';
 import { refreshAll } from '../lib/stores.svelte';
 
 export type UndoMsg = {
@@ -50,7 +51,7 @@ const QUIET = new Set(['views_save', 'views_save_project']);
 const quiet = (label: string) => QUIET.has(label) || label.startsWith('Changed display of ');
 
 /** An undoable change the app names itself. */
-export const announce = (label: string) => say({ label, tone: 'success', action: { run: 'undo', text: 'Undo' } });
+export const announce = (label: string) => changeToasts.on && say({ label, tone: 'success', action: { run: 'undo', text: 'Undo' } });
 
 // The step already on top when the page loaded. A write that leaves it unchanged (a page saving its own state on load)
 // added no step, so it is not announced; the first real change, or any undo/redo, ends the guard.
@@ -62,7 +63,7 @@ export async function onWrote() {
   const { undo } = await api.history.undoStatus();
   if (baseline !== undefined && undo === baseline) return;
   baseline = undefined;
-  if (undo && !quiet(undo)) say({ label: stepLabel(undo), tone: 'success', action: { run: 'undo', text: 'Undo' } });
+  if (changeToasts.on && undo && !quiet(undo)) say({ label: stepLabel(undo), tone: 'success', action: { run: 'undo', text: 'Undo' } });
 }
 
 const message = (e: unknown, fallback: string) => (e as Partial<ErrorPayload>)?.message ?? fallback;
