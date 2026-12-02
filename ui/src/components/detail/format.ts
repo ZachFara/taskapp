@@ -43,3 +43,12 @@ export function humanDate(day: string | null, now = new Date(), empty = 'None'):
 /** "Mon, Nov 30": the weekday and day of a YYYY-MM-DD day, read from the string so no zone shifts it. */
 export const comesBackText = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** "Dec 1, 2026, 1:03 PM" for an RFC 3339 instant, in `tz`. `compact` drops this year's year (table cells); `seconds` is the hover form. */
+export function dateTime(iso: string, tz: string, { compact = false, seconds = false, now = new Date() } = {}): string {
+  const d = new Date(iso);
+  const thisYear = compact && new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric' }).format(d) === String(now.getFullYear());
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, month: 'short', day: 'numeric', ...(thisYear ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}),
+  }).format(d);
+}

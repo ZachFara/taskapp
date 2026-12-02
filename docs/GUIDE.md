@@ -59,6 +59,11 @@ The same screen has a second choice, "Restore from an export": see [Restore](#re
   (see [Limits](#limits-and-not-built-yet)).
 - **Issue panel.** Opening an issue (`enter`, or click a row) docks a panel on the right; drag its left edge to
   resize it (mouse only).
+- **Tabs.** mod+t opens a new tab on the current page; mod+click a link (sidebar item, issue key) or middle-click a
+  link or an issue row opens it in a background tab (mod+click on a row still selects it). mod+w closes the tab (the
+  last tab never closes, and mod+w never closes the window); ctrl+tab / ctrl+shift+tab and mod+shift+] / mod+shift+[
+  cycle; mod+1 to mod+8 pick a tab, mod+9 the last. The tab bar shows over the page only with two or more tabs; a
+  middle click on a tab closes it. Open tabs are kept on this device and come back when the app restarts.
 - **Pages.** Pinned (also the home page `/`), My issues (every issue that is not Done or Canceled, grouped by
   status), Views (saved views and view templates), Projects, a project page, Cycles, the all-projects timeline,
   Settings, and a design gallery (a developer page).
@@ -907,6 +912,19 @@ registry, or when a row names an unknown command. Rows whose first cell is not a
 | `nav.timeline` | Go to Timeline | `g t` | Go to the all-projects timeline. |
 | `nav.settings` | Go to Settings | `g s` | Go to Settings. |
 | `nav.design` | Go to Design gallery | `g d` | Go to the design gallery (a developer page). |
+| `tab.new` | New tab | `mod+t` | Open a tab on the current page and switch to it. |
+| `tab.close` | Close tab | `mod+w` | Close the tab; the last tab stays open, and the window never closes from it. |
+| `tab.next` | Next tab | `mod+tab` or `mod+}` | Next tab, wrapping (ctrl+tab, mod+shift+]). |
+| `tab.previous` | Previous tab | `mod+shift+tab` or `mod+{` | Previous tab, wrapping (ctrl+shift+tab, mod+shift+[). |
+| `tab.go1` | Go to tab 1 | `mod+1` | Switch to tab 1. |
+| `tab.go2` | Go to tab 2 | `mod+2` | Switch to tab 2. |
+| `tab.go3` | Go to tab 3 | `mod+3` | Switch to tab 3. |
+| `tab.go4` | Go to tab 4 | `mod+4` | Switch to tab 4. |
+| `tab.go5` | Go to tab 5 | `mod+5` | Switch to tab 5. |
+| `tab.go6` | Go to tab 6 | `mod+6` | Switch to tab 6. |
+| `tab.go7` | Go to tab 7 | `mod+7` | Switch to tab 7. |
+| `tab.go8` | Go to tab 8 | `mod+8` | Switch to tab 8. |
+| `tab.go9` | Go to last tab | `mod+9` | Switch to the last tab. |
 
 ### Process Inbox page
 
@@ -921,6 +939,8 @@ registry, or when a row names an unknown command. Rows whose first cell is not a
 | `process.project` | Process: set project (stay on this issue) | `shift+a` | Pick a project and set it; the issue stays in the Inbox so you can still choose Done, Backlog or Next. |
 | `process.comment` | Process: add a comment (stay on this issue) | `shift+m` | Type a comment and add it; it shows under the issue, which stays in the Inbox. |
 | `process.someday` | Process: someday | `b` | Set status Someday. |
+| `process.consideration` | Process: consideration | `shift+x` | Set status Consideration (only where the workspace has it). |
+| `process.reminder` | Process: reminder | `shift+r` | Set status Reminder (only where the workspace has it). |
 | `process.trash` | Process: trash (archive) | `q` | Archive the issue. |
 | `process.skip` | Process: skip to the next issue | `shift+arrowright` | Show the next issue without changing this one. |
 | `process.back` | Process: back to the previous issue | `shift+arrowleft` | Show the previous issue you have not processed. |

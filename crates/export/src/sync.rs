@@ -304,10 +304,16 @@ async fn create_missing(db: &Db, number: i64, f: &IssueFront, desc: &str) -> Res
         SRC,
     )
     .await?;
-    sqlx::query("UPDATE issues SET number = ?, updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE issues SET number = ? WHERE id = ?")
         .bind(number)
+        .bind(created.id.0)
+        .execute(&db.pool)
+        .await?;
+    // Renumbering touched updated_at; the guard keeps an unchanged value from counting as an edit again.
+    sqlx::query("UPDATE issues SET updated_at = ? WHERE id = ? AND updated_at != ?")
         .bind(f.created_at)
         .bind(created.id.0)
+        .bind(f.created_at)
         .execute(&db.pool)
         .await?;
     Ok(())
@@ -521,7 +527,22 @@ async fn add_links(db: &Db, l: &Lookup, id: IssueId, f: &IssueFront) -> Result<(
                 kind: kind.clone(),
             };
             if !have.contains(&rel) {
+                let stamps = (
+                    issues::get(db, id).await?.updated_at,
+                    issues::get(db, to).await?.updated_at,
+                );
                 relations::add(db, rel, SRC).await?;
+                // A relation from the other machine is not a local edit; keep the stamps last-writer-wins compares.
+                for (i, at) in [(id, stamps.0), (to, stamps.1)] {
+                    sqlx::query(
+                        "UPDATE issues SET updated_at = ? WHERE id = ? AND updated_at != ?",
+                    )
+                    .bind(at)
+                    .bind(i.0)
+                    .bind(at)
+                    .execute(&db.pool)
+                    .await?;
+                }
             }
         }
     }
