@@ -191,7 +191,7 @@
   td { height: var(--row-h); padding: 0 var(--s-4); border-bottom: 1px solid var(--border); }
   tbody tr:hover { background: var(--active); }
   .name { display: inline-flex; align-items: center; gap: var(--s-4); font-weight: 600; color: inherit; text-decoration: none; }
-  .prog { display: inline-flex; align-items: center; gap: var(--s-4); }
+  .prog { display: inline-flex; white-space: nowrap; align-items: center; gap: var(--s-4); }
   tbody tr { cursor: pointer; }
   .muted { color: var(--muted); }
   .bar { display: flex; flex-wrap: wrap; gap: var(--s-4); padding: var(--s-5) 0; }

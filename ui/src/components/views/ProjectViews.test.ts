@@ -35,6 +35,11 @@ async function show(Comp: typeof ProjectListView | typeof GanttView, layout: Lay
 const slugs = () => [...document.querySelectorAll('[data-slug]')].map((e) => (e as HTMLElement).dataset.slug);
 
 describe('project list', () => {
+  it('reserves room for the progress column so its cell never wraps', async () => {
+    await show(ProjectListView, 'List', { columns: [{ Fixed: 'Label' }, { Fixed: 'Progress' }] });
+    expect(document.querySelector<HTMLElement>('.wrap')!.style.getPropertyValue('--cols')).toBe('minmax(0, 1fr) minmax(14rem, 1fr)');
+  });
+
   it('changes status from the row without opening the project', async () => {
     await show(ProjectListView, 'List');
     const originalPath = location.pathname;
