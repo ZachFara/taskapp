@@ -33,7 +33,7 @@
 {:else if data.rows.length === 0}
   <div class="empty"><EmptyState title="No projects in this view" hint="Projects that match this view will show up here." /></div>
 {:else}
-  <div class="wrap" style:--cols={`repeat(${fields.length}, minmax(0, 1fr))`}>
+  <div class="wrap" style:--cols={fields.map((f) => (f.Fixed === 'Progress' ? 'minmax(14rem, 1fr)' : 'minmax(0, 1fr)')).join(' ')}>
   <div class="heads">
     <span><SortHeading field={{ Fixed: 'Status' }} label="Status" display="S" sort={activeSort} onclick={sortHeading} /></span><span><SortHeading field={{ Fixed: 'Priority' }} label="Priority" display="P" sort={activeSort} onclick={sortHeading} /></span><span><SortHeading field={{ Fixed: 'Title' }} label="Project" sort={activeSort} onclick={sortHeading} /></span>
     {#each fields as f (f.Property ?? f.Fixed)}<span>{#if sortable(f, 'project')}<SortHeading field={f} label={fieldName(f, data.ctx.defs)} sort={activeSort} onclick={sortHeading} />{:else}{fieldName(f, data.ctx.defs)}{/if}</span>{/each}
