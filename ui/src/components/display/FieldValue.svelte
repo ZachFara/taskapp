@@ -13,6 +13,7 @@
   import { repeatWords } from '../../lib/repeatPresets';
   import { paletteKey, type Ctx } from './types';
   import { checklistCount } from '../detail/checklist';
+  import { dateTime } from '../detail/format';
 
   // `named` prefixes bare custom values (a number or date has no meaning without its field) where there is no column header.
   // `all` shows every label (a view with Wrap on) instead of two and a count.
@@ -103,9 +104,9 @@
 {:else if field.Fixed === 'FollowUp'}
   {#if issue.follow_up}<span class="num">{day(issue.follow_up)}</span>{/if}
 {:else if field.Fixed === 'CreatedAt'}
-  <span class="num">{day(issue.created_at)}</span>
+  <span class="num" title={dateTime(issue.created_at, ctx.tz, { seconds: true })}>{dateTime(issue.created_at, ctx.tz, { compact: true })}</span>
 {:else if field.Fixed === 'UpdatedAt'}
-  <span class="num">{day(issue.updated_at)}</span>
+  <span class="num" title={dateTime(issue.updated_at, ctx.tz, { seconds: true })}>{dateTime(issue.updated_at, ctx.tz, { compact: true })}</span>
 {/if}
 
 <style>

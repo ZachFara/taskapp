@@ -1891,3 +1891,36 @@ fn issue_wait_sets_lists_and_clears_a_waiting_issue() {
     let none = run_json(&db, &["waiting"]);
     assert_eq!(none.as_array().map(Vec::len), Some(0));
 }
+
+#[test]
+fn issue_list_shows_dates_sorts_and_limits() {
+    let (_d, db) = fresh();
+    for t in ["One", "Two", "Three"] {
+        run(&db, &["add", t]);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    run(&db, &["issue", "update", "ABC-1", "--title", "One edited"]);
+    let keys = |args: &[&str]| -> Vec<String> {
+        let mut full = vec!["issue", "list"];
+        full.extend_from_slice(args);
+        run_json(&db, &full)
+            .as_array()
+            .expect("array")
+            .iter()
+            .map(|r| r["key"].as_str().expect("key").to_owned())
+            .collect()
+    };
+    assert_eq!(keys(&["--sort", "created"]), ["ABC-3", "ABC-2", "ABC-1"]);
+    assert_eq!(keys(&["--sort", "updated"]), ["ABC-1", "ABC-3", "ABC-2"]);
+    assert_eq!(
+        keys(&["--sort", "created", "--limit", "2"]),
+        ["ABC-3", "ABC-2"]
+    );
+    let rows = run_json(&db, &["issue", "list"]);
+    let (c, u) = (&rows[0]["created"], &rows[0]["updated"]);
+    assert!(
+        c.as_str().is_some_and(|s| s.len() > 20 && s.ends_with('Z')),
+        "created: {c}"
+    );
+    assert!(u.as_str().is_some_and(|s| s.len() > 20), "updated: {u}");
+}
