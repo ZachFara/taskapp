@@ -24,9 +24,17 @@
   import LinkSolution from '../components/LinkSolution.svelte';
   import NextPrompt from '../components/NextPrompt.svelte';
   import { fresh } from '../lib/motion.svelte';
+  import { follow, openInTab, startRoute, tabs } from '../lib/tabs.svelte';
+  import TabBar from '../components/TabBar.svelte';
   import { dismiss, onWrote, say } from '../components/undoState.svelte';
 
-  let path = $state(location.pathname);
+  let path = $state(startRoute(location.pathname));
+  if (path !== location.pathname) history.replaceState(null, '', path);
+  // The active tab remembers each page the app moves to.
+  $effect(() => {
+    const p = path;
+    untrack(() => follow(p));
+  });
   const match = $derived(matchRoute(path));
   // Focus mode: one issue and its timer, no sidebar and no toasts.
   const focusing = $derived(path.startsWith('/focus/'));
@@ -84,8 +92,8 @@
   const LABELS: Record<string, string> = { my: 'My issues', inbox: 'Inbox', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals' , waiting: 'Waiting for' };
   // A parent part that has a page of its own links to it (Projects, Views, Events, Cycles, Settings).
   const PAGES: Record<string, string> = { view: '/views', views: '/views', project: '/projects', projects: '/projects', event: '/events', events: '/events', cycles: '/cycles', settings: '/settings' };
-  const crumb = $derived.by(() => {
-    const [a, b] = path.split('/').slice(1);
+  const crumbOf = (route: string) => {
+    const [a, b] = route.split('/').slice(1);
     const parent = (label: string) => ({ label, href: PAGES[a] });
     if (!a) return [{ label: 'Pinned' }];
     if (a === 'view') return [parent('Views'), { label: views.find((v) => String(v.id) === b)?.name ?? b }];
@@ -94,7 +102,14 @@
     if (a === 'event') return [parent('Events')]; // the page heading names it
     const top = LABELS[a] ?? a;
     return b ? [parent(top), { label: b[0].toUpperCase() + b.slice(1).replace(/-/g, ' ') }] : [{ label: top }];
-  });
+  };
+  const crumb = $derived(crumbOf(path));
+  // A tab is named by its page's last crumb; an issue adds its title when the store has it.
+  const tabTitle = (route: string) => {
+    const name = crumbOf(route).at(-1)!.label;
+    const issue = route.startsWith('/issue/') ? issues.find((i) => i.key === name) : undefined;
+    return issue ? `${issue.key} ${issue.title}` : name;
+  };
 
   onMount(() => {
     initTheme(api);
@@ -207,13 +222,14 @@
   }
 </script>
 
-<svelte:window onpopstate={() => (path = location.pathname)} />
+<svelte:window onpopstate={() => (path = location.pathname)} onclickcapture={openInTab} onauxclickcapture={openInTab} />
 
 {#if setup === 'needed'}
   <Setup ondone={() => (setup = 'done')} />
 {:else if setup === 'done'}
   <Shell {crumb} route={path} focus={focusing} panelOpen={panelKey !== null} onsearch={() => ((palettePage = undefined), (paletteIssues = false), (overlay = 'palette'))}>
     {#snippet sidebar()}<Sidebar route={path} />{/snippet}
+    {#snippet tabBar()}{#if tabs.routes.length > 1 && !focusing}<TabBar title={tabTitle} go={navigate} />{/if}{/snippet}
     {#snippet panel()}
       {#if shownKey !== null}
         {#key shownKey}<IssueDetail params={{ key: shownKey }} mode="panel" onclose={closePanel} onopen={(k) => navigate(`/issue/${k}`)} />{/key}

@@ -150,6 +150,16 @@ async fn restore_issues(tx: &mut Tx<'_>, dir: &Path) -> Result<()> {
     restore_decisions(tx, dir, &prefix).await?;
     restore_goals(tx, dir).await?;
     restore_links(tx, dir, &prefix).await?;
+    // Labels, relations and links just touched updated_at; put the exported values back. The guard matters: writing
+    // an unchanged value would itself count as an edit.
+    for (number, front, _, _) in &issues {
+        sqlx::query("UPDATE issues SET updated_at = ? WHERE number = ? AND updated_at != ?")
+            .bind(front.updated_at)
+            .bind(number)
+            .bind(front.updated_at)
+            .execute(&mut **tx)
+            .await?;
+    }
     restore_import_log(tx, dir).await
 }
 

@@ -247,6 +247,13 @@ describe('IssueDetail', () => {
     expect(onclose).toHaveBeenCalledTimes(1);
   });
 
+  it('meta_shows_date_and_time_with_seconds_on_hover', async () => {
+    await open();
+    const [created, updated] = [...document.querySelectorAll('.meta time')];
+    expect(created.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}\s[AP]M$/);
+    expect(updated.getAttribute('title')).toMatch(/\d{1,2}:\d{2}:\d{2}\s[AP]M$/);
+  });
+
   it('header_is_a_breadcrumb_and_the_title_shows_once', async () => {
     const i = await open({ title: 'Only once please', project_id: 1 });
     const crumb = q('header h1').textContent!;

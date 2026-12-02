@@ -202,7 +202,16 @@ pub(crate) async fn apply(
         .find(|t| **t == table)
         .ok_or_else(|| Error::Invalid(format!("unknown table {table}")))?;
     let now = current(tx, table, key).await?;
-    if now != *expect {
+    // An issue's updated_at moves whenever a label, relation or link of it changes, so it cannot vouch that the row
+    // is as the step left it.
+    let steady = |row: &Value| {
+        let mut row = row.clone();
+        if let Some(o) = row.as_object_mut().filter(|_| *table == "issues") {
+            o.remove("updated_at");
+        }
+        row
+    };
+    if steady(&now) != steady(expect) {
         return Err(Error::Conflict(format!(
             "{table} {key} changed since this step"
         )));

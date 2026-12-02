@@ -30,11 +30,6 @@ async fn old_issue(
         Ui,
     )
     .await?;
-    sqlx::query("UPDATE issues SET updated_at = ? WHERE id = ?")
-        .bind(at)
-        .bind(i.id.0)
-        .execute(&db.pool)
-        .await?;
     Ok(i)
 }
 

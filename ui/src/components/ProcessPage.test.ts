@@ -24,7 +24,7 @@ const seed = () => ({
   ...fixtures,
   statuses: [
     ...fixtures.statuses,
-    ...(['Next', 'Delegated', 'Someday'] as const).map((name, i) => ({ ...fixtures.statuses[0], id: 90 + i, name, position: 90 + i, category: (['Unstarted', 'Started', 'Backlog'] as const)[i] })),
+    ...(['Next', 'Delegated', 'Someday'] as const).map((name, i) => ({ ...fixtures.statuses[0], id: 90 + i, name, position: 90 + i, category: (['Unstarted', 'Started', 'Backlog'] as const)[i], definition: name === 'Next' ? 'You would do it this week.' : '' })),
   ],
 });
 async function open(api: Api) {
@@ -204,6 +204,38 @@ describe('ProcessPage', () => {
     expect(document.body.textContent).toContain('End of the list');
     await press('Go through them again');
     expect(progress()).toBe(`1 of ${n - 1}`);
+  });
+});
+
+describe('ProcessPage guidance', () => {
+  const extra = (names: string[]) => ({ ...seed(), statuses: [...seed().statuses, ...names.map((name, i) => ({ ...fixtures.statuses[0], id: 120 + i, name, position: 120 + i, category: 'Unstarted' as const, definition: `${name} means this.` }))] });
+  const row = (name: string) => [...document.querySelectorAll('.actions li')].find((l) => l.querySelector('.name')?.textContent === name);
+
+  it('lists each action with its key and a hint, taking a status hint from its live definition', async () => {
+    await open(createMockApi(seed()));
+    expect(row('Next')!.querySelector('.hint')!.textContent).toBe('You would do it this week.');
+    expect(row('Someday')!.querySelector('.hint')).toBeNull();
+    expect(row('Do it now')!.querySelector('.hint')!.textContent).toContain('two minutes');
+    expect(row('Trash')!.querySelector('kbd')!.textContent).toMatch(/q/i);
+  });
+
+  it('offers Consideration and Reminder only when the workspace has those statuses', async () => {
+    await open(createMockApi(seed()));
+    expect(row('Consideration')).toBeUndefined();
+    expect(row('Reminder')).toBeUndefined();
+  });
+
+  it('Consideration and Reminder set that status and move on', async () => {
+    const api = createMockApi(extra(['Consideration', 'Reminder']));
+    const [first, second] = await inbox(api);
+    await open(api);
+    expect(row('Reminder')!.querySelector('.hint')!.textContent).toBe('Reminder means this.');
+    await press('Consideration');
+    const now = await api.issues.get(first.id);
+    expect((await api.statuses.list()).find((st) => st.id === now.status_id)!.name).toBe('Consideration');
+    expect(document.querySelector('.card')!.getAttribute('aria-label')).toBe(second.key);
+    await press('Reminder');
+    expect((await inbox(api)).map((i) => i.id)).not.toContain(second.id);
   });
 });
 
