@@ -35,7 +35,20 @@ struct Deleted {
 
 /// Runs one helper subcommand. The helper prints one JSON value; `{"error": ...}` means failure.
 async fn run<T: DeserializeOwned>(helper: &Path, args: &[&str]) -> Result<T> {
-    let out = Command::new(helper).args(args).output().await?;
+    let out = Command::new(helper)
+        .args(args)
+        .output()
+        .await
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied => {
+                Error::Invalid(format!(
+                    "The Reminders helper at {} is missing or not executable; this build was made \
+                 without it. Rebuild the app after scripts/build-helper.sh.",
+                    helper.display()
+                ))
+            }
+            _ => Error::from(e),
+        })?;
     let value: serde_json::Value = serde_json::from_slice(&out.stdout)
         .map_err(|e| Error::Invalid(format!("reminders helper printed invalid JSON: {e}")))?;
     if let Some(msg) = value.get("error").and_then(|m| m.as_str()) {
