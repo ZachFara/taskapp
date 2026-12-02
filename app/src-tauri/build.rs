@@ -6,7 +6,10 @@ fn main() {
     // placeholder; a release build must come after scripts/build-helper.sh, so it fails instead.
     let triple = std::env::var("TARGET").expect("TARGET");
     let helper = std::path::PathBuf::from(format!("binaries/reminders-helper-{triple}"));
-    if std::env::var("PROFILE").is_ok_and(|p| p != "release") {
+    // CI also runs `cargo check --release` without a Swift toolchain, so it gets the placeholder too.
+    let lenient =
+        std::env::var_os("CI").is_some() || std::env::var("PROFILE").is_ok_and(|p| p != "release");
+    if lenient {
         if !helper.exists() {
             std::fs::create_dir_all("binaries").expect("create binaries");
             std::fs::write(&helper, []).expect("write helper placeholder");
