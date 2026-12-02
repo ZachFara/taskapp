@@ -511,7 +511,8 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     const [first, last] = insights.activity(tls, now);
     const from = project ? (project.start_date ?? first) : own![0];
     const range: [string, string] = project ? [from, (project.target_date ?? last) > from ? (project.target_date ?? last) : from] : own!;
-    return { tls, range };
+    const exact = insights.timelines(s.issues.filter((i) => rows.includes(i)), changes, s.statuses, measure, workspace.timezone, 'Cycle' in scope ? { id: scope.Cycle, start: own![0] } : undefined, true);
+    return { tls, exact, range };
   };
   const blockedBy = () => {
     const m = new Map<number, number[]>();
@@ -1271,11 +1272,11 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     },
     insights: {
       progress: async (scope, measure, from, to) => {
-        const { tls, range } = scoped(scope, measure);
+        const { tls, exact, range } = scoped(scope, measure);
         const [f, t] = [from ?? range[0], to ?? range[1]];
         if (t < f) fail('Invalid', `range ends (${t}) before it starts (${f})`);
         if ((Date.parse(t) - Date.parse(f)) / 86_400_000 >= insights.MAX_DAYS) fail('Invalid', `range ${f} to ${t} must be 1 to ${insights.MAX_DAYS} days`);
-        return insights.series(tls, measure, f, t);
+        return insights.series(tls, measure, f, t, exact, workspace.timezone);
       },
       velocity: async (scope, measure, periods) => {
         const { tls } = scoped(scope, measure);

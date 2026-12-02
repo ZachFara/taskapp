@@ -21,12 +21,17 @@ const wire = new Map<string, [string, string, string[]]>(
 // Timestamps and nothing else: the two sides run at different moments. Ids are kept because both start from the same seed.
 const isTime = (k: string) => k === 'at' || k === 'since' || k.endsWith('_at');
 export function normalise(v: unknown, key = ''): unknown {
+  // The steps between a series' first and last depend on how the calls to each side were spaced in time, so only those two
+  // are compared (the per-change behaviour is tested in core).
+  if (key === 'steps' && Array.isArray(v)) return [v[0], v.at(-1)].map((x) => normalise(x));
   if (Array.isArray(v)) return v.map((x) => normalise(x));
   // A history row's id counts every entity's changes, which the mock does not keep.
   if (v && typeof v === 'object' && 'entity_id' in v && 'old_value' in v) return normalise({ ...v, id: '<id>' });
   // A stale row's day count follows the clock, like its since: the two sides run at different moments.
   if (v && typeof v === 'object' && 'nudge_days' in v && 'since' in v) return normalise({ ...v, days: '<days>' });
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normalise(x, k)]));
+  // A progress step's hour of day is the moment it ran; the step's day and totals are still compared.
+  if (key === 'hour' && typeof v === 'number') return '<time>';
   return isTime(key) && typeof v === 'string' ? '<time>' : v;
 }
 
