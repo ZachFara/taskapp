@@ -216,7 +216,9 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     }
   };
   const choices: Record<string, string[]> = { estimation: ['none', 'points', 'time', 'both'], point_scale: ['fibonacci', 'linear', 'powers', 'tshirt'] };
-  const now = () => new Date().toISOString();
+  // Never the same instant twice, like the backend's microsecond clock, so a series can tell two writes apart.
+  let tick = 0;
+  const now = () => new Date((tick = Math.max(Date.now(), tick + 1))).toISOString();
   // Issue history only, in the order the backend records it; other entities' history is not shown by any screen.
   const rec = (issue: number, field: string, old: Value, value: Value, source: Change['source'] = 'Ui') =>
     void changes.push({ id: next(changes), at: now(), source, entity: 'issue', entity_id: String(issue), field, old_value: old, new_value: value });
@@ -986,7 +988,11 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
       },
       delete: async (id) => {
         remove(cycles, id, 'cycle');
-        s.issues.forEach((i) => i.cycle_id === id && (i.cycle_id = null));
+        for (const i of s.issues) {
+          if (i.cycle_id !== id) continue;
+          rec(i.id, 'cycle_id', id, null);
+          i.cycle_id = null;
+        }
         return null;
       },
     },
