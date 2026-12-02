@@ -5,7 +5,8 @@ import { createMockApi } from '../lib/api.mock';
 import { attachKeys, type Ctx } from '../lib/commands';
 import UndoToast from './UndoToast.svelte';
 import { ICONS } from '../ui/icons';
-import { dismiss, stepLabel } from './undoState.svelte';
+import { announce, dismiss, stepLabel } from './undoState.svelte';
+import { setChangeToasts } from '../lib/changeToasts.svelte';
 
 // Glyph assertions below are the Mac ones whatever machine runs them.
 beforeEach(() => void vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel'));
@@ -44,6 +45,8 @@ beforeEach(async () => {
   await settle();
 });
 afterEach(() => {
+  setChangeToasts(true);
+  localStorage.removeItem('cairn.changeToasts');
   detach();
   unmount(app);
   document.body.innerHTML = '';
@@ -75,6 +78,25 @@ describe('undo keys', () => {
 });
 
 describe('UndoToast', () => {
+  it('with change notifications off, a write and announce raise no toast, but undo still reports', async () => {
+    setChangeToasts(false);
+    await write();
+    announce('Edited MIT-1');
+    await settle();
+    expect(toast()).toBeNull();
+    press(document.body, 'z', { metaKey: true });
+    await settle();
+    expect(toast()?.textContent).toContain('Undone');
+  });
+
+  it('with change notifications off, an error toast still shows', async () => {
+    setChangeToasts(false);
+    vi.spyOn(api.history, 'undo').mockRejectedValue({ message: 'Nothing to undo' });
+    press(document.body, 'z', { metaKey: true });
+    await settle();
+    expect(toast()?.textContent).toContain('Nothing to undo');
+  });
+
   it('a write that adds no step raises no toast when history was already non-empty on load', async () => {
     unmount(app);
     await api.issues.create({ title: 'Earlier session' });
