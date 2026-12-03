@@ -793,7 +793,7 @@ Calendar, Export, Backups, and "Keyboard shortcuts" (opens the sheet). `mod+s` s
 |---|---|---|
 | Workspace name | text | Must not be empty. |
 | Workspace key | 2 to 5 capital letters | New issues use it; existing keys keep working. |
-| Time zone | IANA name | Calendar alerts land at this time of day. A change applies after restart. |
+| Time zone | IANA name | Days start and end in this zone: today, due dates and the calendar digests follow it. A change applies after restart. |
 | Week starts on | Sunday, Monday (Saturday is offered but is refused, see Limits) | |
 | Theme | System, Light, Dark | Also the top-bar button. |
 | Estimation | None, Points, Time, Both | |

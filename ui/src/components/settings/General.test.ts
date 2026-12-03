@@ -112,6 +112,8 @@ describe('General', () => {
     const { target } = await mountSettings(General);
     expect(field(target, 'Workspace name').placeholder).not.toBe('');
     expect(target.textContent).toContain('applies after restart');
+    expect(target.textContent).toContain('Days start and end in this zone');
+    expect(target.textContent).not.toContain('Calendar alerts land');
   });
 
   it('the settings.save command saves this page', async () => {
