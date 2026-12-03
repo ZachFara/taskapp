@@ -1,3 +1,4 @@
+import { undoToast } from '../undoState.svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { setApi, type Api } from '../../lib/api';
@@ -137,6 +138,8 @@ describe('Events section of an issue', () => {
     window.dispatchEvent(new CustomEvent('command:event.delete'));
     await settle();
     expect(await api.events.list(null, null)).toEqual([]);
+    expect(undoToast.items.map((m) => m.label)).toContain('Deleted Launch');
+    expect(undoToast.items.find((m) => m.label === 'Deleted Launch')?.action?.text).toBe('Undo');
   });
 
   it('lists the linked events and removes one', async () => {

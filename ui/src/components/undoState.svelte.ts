@@ -45,9 +45,10 @@ export function stepLabel(raw: string): string {
 // Named by the app after any write; the step label comes from the backend, not from the write.
 // A saved view's layout, grouping, sorting and filters change as the user looks around; that is not a step to announce
 // (`u` still undoes it).
+// An event delete is announced by the page, with the event's name.
 // The backend words every view save "Changed display of <name>"; the page announces the saves that matter (a filter
 // or a rename) itself, so the generic one is dropped.
-const QUIET = new Set(['views_save', 'views_save_project']);
+const QUIET = new Set(['views_save', 'views_save_project', 'events_delete']);
 const quiet = (label: string) => QUIET.has(label) || label.startsWith('Changed display of ');
 
 /** An undoable change the app names itself. */

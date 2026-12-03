@@ -15,6 +15,7 @@
   import ListRow from '../../ui/ListRow.svelte';
   import MenuItem from '../../ui/MenuItem.svelte';
   import PageHeader from '../../ui/PageHeader.svelte';
+  import { announce } from '../undoState.svelte';
   import { workspaceZone } from '../views/dates';
   import EventForm from './EventForm.svelte';
   import { dayHeading, endDay, startDay, timeSpan } from './format';
@@ -67,6 +68,7 @@
 
   async function remove(e: Event) {
     await api.events.delete(e.id);
+    announce(`Deleted ${e.title}`);
     target = null;
     await load();
   }

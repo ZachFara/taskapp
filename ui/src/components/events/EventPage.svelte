@@ -7,6 +7,7 @@
   import EmptyState from '../../ui/EmptyState.svelte';
   import IconButton from '../../ui/IconButton.svelte';
   import PageHeader from '../../ui/PageHeader.svelte';
+  import { announce } from '../undoState.svelte';
   import IssuePicker from '../detail/IssuePicker.svelte';
   import SectionHeading from '../detail/SectionHeading.svelte';
   import EventForm from './EventForm.svelte';
@@ -46,6 +47,7 @@
 
   async function remove() {
     await api.events.delete(id);
+    if (event) announce(`Deleted ${event.title}`);
     navigate('/events');
   }
 

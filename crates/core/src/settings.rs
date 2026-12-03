@@ -5,7 +5,8 @@ use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{ChangeSource, Db, Error, Result, rows, workspace};
 
-/// Setting keys: `issue_prefix`, `reminders_list_id`, `gcal_enabled`, `gcal_calendar_id`, `export_enabled`,
+/// Setting keys: `issue_prefix`, `reminders_list_id`, `gcal_enabled`, `gcal_calendar_id`, `gcal_digest_leave_out` (names of labels or statuses kept out of digests;
+/// default For AI, Someday, Consideration), `export_enabled`,
 /// `export_dir`, `export_remote`, `backup_dir`, `sync_status`, `estimation` (none, points, time, both), `point_scale`
 /// (fibonacci, linear, powers, tshirt). Values are JSON.
 ///
@@ -74,6 +75,7 @@ const USER_KEYS: &[&str] = &[
     "reminders_list_id",
     "gcal_enabled",
     "gcal_calendar_id",
+    "gcal_digest_leave_out",
     "export_enabled",
     "export_dir",
     "export_remote",
