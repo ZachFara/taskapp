@@ -35,6 +35,10 @@ export function createSelection() {
       const to = Math.min(cols.length - 1, Math.max(0, at + delta));
       focused = cols[to][Math.min(Math.max(0, cols[at].indexOf(focused)), cols[to].length - 1)];
     },
+    /** Whether a view on the current page draws this row; a focus or selection left behind by another page is not. */
+    shows(id: number | null) {
+      return id !== null && columns.some((c) => c.includes(id));
+    },
     get peeked() {
       return peeked;
     },

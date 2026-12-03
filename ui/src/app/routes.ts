@@ -73,7 +73,7 @@ export function matchRoute(path: string) {
   return null;
 }
 
-export function navigate(path: string) {
-  history.pushState(null, '', path);
+export function navigate(path: string, replace = false) {
+  history[replace ? 'replaceState' : 'pushState'](null, '', path);
   dispatchEvent(new PopStateEvent('popstate'));
 }

@@ -289,6 +289,15 @@ describe('CommandPalette', () => {
     expect(document.querySelector('[role=group][aria-label=Issues]')?.textContent).toContain(i.key);
   });
 
+  it('a_typed_command_name_ranks_above_issue_matches', async () => {
+    await api.issues.create({ title: 'Zebra stripes crash' });
+    await type('zebra');
+    expect(rows()[0].trim()).toMatch(/^Zebra/);
+    expect(rows()[0]).not.toContain('crash');
+    await type('zebra stripes');
+    expect(rows()[0]).toContain('Zebra stripes crash');
+  });
+
   it('the_root_offers_search_issues_and_running_it_gives_an_issues_only_search', async () => {
     await api.issues.create({ title: 'Walrus issues only' });
     await type('search issues');

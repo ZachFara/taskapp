@@ -230,7 +230,14 @@
     const q = query.trim();
     // Issues come from the backend already matched, so they are listed as found and never re-ranked by letters.
     const others = rank(q, rows.filter((r) => !isIssue(r)).map((r) => ({ ...r, keywords: [r.label, ...(r.keywords ?? [])] })), recent.map((r) => r.id)) as Row[];
-    const ranked = parsed || !q || issuesOnly ? rows : [...rows.filter(isIssue), ...others];
+    // A typed page or command name beats issue matches (exact first); other loose matches follow the issues.
+    const lq = q.toLowerCase();
+    const named = (r: Row) => {
+      const l = r.label.toLowerCase().replace(/…$/, '');
+      return l === lq ? 2 : l.split(' ').some((_, i, w) => w.slice(i).join(' ').startsWith(lq)) ? 1 : 0;
+    };
+    const strong = others.filter((r) => named(r)).sort((a, b) => named(b) - named(a));
+    const ranked = parsed || !q || issuesOnly ? rows : [...strong, ...rows.filter(isIssue), ...others.filter((r) => !named(r))];
     const out: { name: string; rows: Row[] }[] = [];
     if (!top && !q && !issuesOnly) {
       const recents = recent

@@ -63,6 +63,19 @@ describe('the open-issue guard in move.escape', () => {
   });
 });
 
+describe('Esc with a dialog open', () => {
+  it('does not also close the issue when the dialog removes itself on that key', () => {
+    const seen: string[] = [];
+    addEventListener('command:issue.detail.close', () => seen.push('close'), { once: true });
+    document.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="d"></div>');
+    // The dialog's own Esc handler runs before ours and takes the dialog away.
+    addEventListener('keydown', () => document.getElementById('d')?.remove(), { once: true });
+    ctx = view('list', { route: '/issue/ABC-1', openIssueId: 1 });
+    press('Escape');
+    expect(seen).toEqual([]);
+  });
+});
+
 describe('chart arrows', () => {
   it('arrow keys on a focused chart move the chart day, not the table cell', () => {
     const seen: string[] = [];
