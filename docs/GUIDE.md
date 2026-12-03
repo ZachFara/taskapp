@@ -43,12 +43,14 @@ The same screen has a second choice, "Restore from an export": see [Restore](#re
 
 ## The screen
 
-- **Sidebar (left).** Top: My issues. Then four collapsible sections with counts: Pinned, Views, Projects (with "All
-  projects"), Cycles (with "All cycles"). Then Events, Decisions and Dashboard (Settings > Features can hide each of these). Bottom: Settings. Drag a pin or a view to reorder it. Right-click a view, folder,
-  project or cycle and choose Pin or Unpin. The Projects section shows only "All projects" until you right-click its
-  heading and choose "Show projects in the sidebar" (kept on this device); pinned projects always show under Pinned. With "Sidebar sparklines" on (Settings > General) each project
-  shows a small progress line. The sidebar has no Inbox link; `/inbox` exists but only shows "Inbox arrives in a later
-  release".
+- **Sidebar (left).** Top: Today. Then Pinned (only while something is pinned), Views, Projects, a folded More, and at
+  the bottom Review: Weekly review, Dashboard, Decisions, Archive and Settings. Views lists the six views you open most
+  on this device, then "All views"; Projects lists the projects in progress or pinned, then "All projects". Right-click
+  the Views or Projects heading and choose "Show all views in the sidebar" or "Show all projects in the sidebar" to
+  list every one in its folders (kept on this device); drag a pin, view or project to reorder it there. More holds
+  Process Inbox, Today plan, Next actions, Tickler, Goals, Waiting for, Events and Cycles; each is also in the command
+  menu. Settings > Features can hide each of these. Right-click a view, folder, project or cycle and choose Pin or
+  Unpin. With "Sidebar sparklines" on (Settings > General) each project shows a small progress line.
 - **Top bar.** The breadcrumb, the "Search or run a command" button (mod+k), a keyboard-shortcuts button and a theme
   button (light, dark, system).
 - **View header.** Name, layout tabs (List, Board, Table, Timeline, Calendar), then the filter chips and the Add
@@ -64,9 +66,15 @@ The same screen has a second choice, "Restore from an export": see [Restore](#re
   last tab never closes, and mod+w never closes the window); ctrl+tab / ctrl+shift+tab and mod+shift+] / mod+shift+[
   cycle; mod+1 to mod+8 pick a tab, mod+9 the last. The tab bar shows over the page only with two or more tabs; a
   middle click on a tab closes it. Open tabs are kept on this device and come back when the app restarts.
-- **Pages.** Pinned (also the home page `/`), My issues (every issue that is not Done or Canceled, grouped by
-  status), Views (saved views and view templates), Projects, a project page, Cycles, the all-projects timeline,
-  Settings, and a design gallery (a developer page).
+- **Pages.** Today (the page the app opens on; Settings > General > Launch page picks another for this device), Pinned,
+  Views (saved views and view templates), Projects, a project page, Cycles, the all-projects timeline, Settings, and a
+  design gallery in development builds only.
+- **Today.** One sentence on what is late and whether anything of yours is in Next. Overdue issues have Done,
+  Tomorrow, Next week and a date field on the row. Then Coming up (due in the next 14 days), Your next actions (status
+  Next or a project's next action; issues labelled "For AI" are left out), Work blocks (today's blocks from the Today
+  plan, with "Plan the day"), and Done today. With nothing in Next, "Pick from Backlog" lists the five oldest Backlog
+  issues with "Move to Next". On the right: Waiting on you (the Inbox count with Process, and open decisions) and AI's
+  next work, the For AI issues in Next, read-only.
 
 ## Issues
 
@@ -567,7 +575,7 @@ CLI: `taskapp plan [--date D]` lists the day's blocks with planned and done minu
 ## Shutdown ritual
 
 The end-of-day checklist is off until Settings > Features switches "Shutdown ritual" on. Then the Shutdown command (in the
-command menu, and a button on My issues) opens it. It has three parts. The Inbox line says how many issues are left in the
+command menu, and a button on Today) opens it. It has three parts. The Inbox line says how many issues are left in the
 Inbox. Tomorrow's deep work lists the open issues marked deep (set the depth in an issue's details); tick up to three and
 save them, and they show again on the checklist until the next day. Loose ends takes a quick-add line, the same grammar as
 the Add box. Finish shutdown records today; the panel then says "Shutdown complete" and shows the streak of days finished
@@ -893,7 +901,7 @@ registry, or when a row names an unknown command. Rows whose first cell is not a
 | `history.undo` | Undo | `mod+z` or `u` | Undo the newest step. Inside a text field mod+z stays the field's own undo. |
 | `history.redo` | Redo | `mod+shift+z` | Redo the step you undid. |
 | `settings.save` | Save settings | `mod+s` | Save the open settings page. Works inside text fields. |
-| `nav.my` | Go to My issues | `g m` | Go to My issues. |
+| `nav.today` | Go to Today | `g y` | Go to Today, the home page. |
 | `nav.pinned` | Go to Pinned | `g h` | Go to Pinned. |
 | `nav.projects` | Go to Projects | `g p` | Go to the project list. |
 | `nav.cycles` | Go to Cycles | `g c` | Go to Cycles. |
@@ -1325,7 +1333,7 @@ Server `taskapp-mcp` over stdio (`taskapp-mcp [--db <path>]`). Writes use source
 29. **Move unfinished issues to the next cycle?** Cycles page > "Move unfinished to next cycle" (or the same command in the command menu).
 30. **See a burn-up for a project?** Open the project page, press `shift+i`, choose Chart "Burn-up line" and a Measure.
 31. **Turn on points?** Settings > General > Estimation: Points or Both. Pick a Point scale. Then `shift+e`, or `5pt` in quick-add.
-32. **Go to a place quickly?** `g m` My issues, `g p` Projects, `g c` Cycles, `g v` Views, `g t` timeline, `g s` Settings.
+32. **Go to a place quickly?** `g y` Today, `g p` Projects, `g c` Cycles, `g v` Views, `g t` timeline, `g s` Settings.
 33. **Find an issue by words?** `mod+k` and type, or `taskapp issue search <text>`.
 34. **Reschedule on the timeline?** Switch to Timeline, drag the bar or its handles; Apply the "Also moves" toast if shown.
 35. **Schedule an undated issue?** Timeline: drag it from Unscheduled onto a day. Calendar: drag it from "Issues to schedule".

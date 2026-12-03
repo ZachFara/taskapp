@@ -19,7 +19,7 @@ const press = (key: string, init: KeyboardEventInit = {}) =>
 
 async function open() {
   setApi(createMockApi());
-  history.replaceState(null, '', '/my');
+  history.replaceState(null, '', '/today');
   app = mount(App, { target: document.body });
   await settle();
 }

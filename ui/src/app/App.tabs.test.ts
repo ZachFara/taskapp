@@ -35,11 +35,11 @@ describe('tabs in the window', () => {
   });
 
   it('⌘-click on a sidebar item opens it in a background tab', async () => {
-    const link = document.querySelector<HTMLAnchorElement>('aside.sidebar a[href="/my"]')!;
+    const link = document.querySelector<HTMLAnchorElement>('aside.sidebar a[href="/today"]')!;
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }));
     await settle();
     expect(location.pathname).toBe('/views');
-    expect(tabNames()).toEqual(['Views', 'My issues']);
+    expect(tabNames()).toEqual(['Views', 'Today']);
     expect(document.querySelector('[aria-label="Open tabs"] [aria-selected=true]')?.textContent?.trim()).toBe('Views');
   });
 
@@ -57,30 +57,30 @@ describe('tabs in the window', () => {
     press('t', { metaKey: true });
     await settle();
     expect(tabs).toEqual({ routes: ['/views', '/views'], active: 1 });
-    document.querySelector<HTMLAnchorElement>('aside.sidebar a[href="/my"]')!.click();
+    document.querySelector<HTMLAnchorElement>('aside.sidebar a[href="/today"]')!.click();
     await settle();
-    expect(tabs.routes).toEqual(['/views', '/my']);
+    expect(tabs.routes).toEqual(['/views', '/today']);
     press('Tab', { ctrlKey: true });
     await settle();
     expect(location.pathname).toBe('/views');
     press('w', { metaKey: true });
     await settle();
-    expect(location.pathname).toBe('/my');
+    expect(location.pathname).toBe('/today');
     expect(document.querySelector('[aria-label="Open tabs"]')).toBeNull();
     press('w', { metaKey: true });
     await settle();
-    expect(tabs.routes).toEqual(['/my']);
+    expect(tabs.routes).toEqual(['/today']);
   });
 
   it('clicking a tab shows its page and its × closes it', async () => {
     press('t', { metaKey: true });
     await settle();
-    document.querySelector<HTMLAnchorElement>('aside.sidebar a[href="/my"]')!.click();
+    document.querySelector<HTMLAnchorElement>('aside.sidebar a[href="/today"]')!.click();
     await settle();
     document.querySelectorAll<HTMLElement>('[aria-label="Open tabs"] [role=tab]')[0].click();
     await settle();
     expect(location.pathname).toBe('/views');
-    document.querySelector<HTMLElement>('[aria-label="Close My issues"]')!.click();
+    document.querySelector<HTMLElement>('[aria-label="Close Today"]')!.click();
     await settle();
     expect(tabs.routes).toEqual(['/views']);
     expect(location.pathname).toBe('/views');

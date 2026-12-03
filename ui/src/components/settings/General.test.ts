@@ -77,6 +77,14 @@ describe('General', () => {
     localStorage.removeItem('cairn.animationSpeed');
   });
 
+  it('the launch page is Today by default; another choice is remembered on this device', async () => {
+    const { target } = await mountSettings(General);
+    expect(field(target, 'Launch page').textContent).toContain('Today');
+    await pick(target, 'Launch page', 'Pinned');
+    expect(localStorage.getItem('cairn.launchPage')).toBe('/pinned');
+    localStorage.removeItem('cairn.launchPage');
+  });
+
   it('Show tooltips is off by default; switching it on applies at once and is remembered on this device', async () => {
     const { target } = await mountSettings(General);
     expect(tooltips.show).toBe(false);

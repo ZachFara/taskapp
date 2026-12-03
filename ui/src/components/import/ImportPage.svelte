@@ -236,7 +236,7 @@
         {#each done.warnings as w, i (i)}<p class="note">{w}</p>{/each}
         <div class="actions">
           <Button variant="quiet" onclick={undo}>Undo import</Button>
-          <Button variant="quiet" onclick={() => navigate('/my')}>View issues</Button>
+          <Button variant="quiet" onclick={() => navigate('/views')}>View issues</Button>
         </div>
       </div>
     {:else if undone}
