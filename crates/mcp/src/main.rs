@@ -4,6 +4,7 @@ mod tools;
 
 use std::path::PathBuf;
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use rmcp::{
     ServerHandler, ServiceExt,
     model::{
@@ -39,7 +40,15 @@ impl ServerHandler for Server {
         let args = serde_json::Value::Object(request.arguments.unwrap_or_default());
         // Failures are tool errors the model can read, never protocol errors or panics.
         let result = match self.call(&request.name, args).await {
-            Ok(v) => CallToolResult::success(vec![ContentBlock::text(v.to_string())]),
+            Ok(v) => {
+                let mut blocks = vec![ContentBlock::text(v.to_string())];
+                if request.name == "get_issue" {
+                    for img in self.images(&v).await {
+                        blocks.push(ContentBlock::image(STANDARD.encode(img.bytes), img.mime));
+                    }
+                }
+                CallToolResult::success(blocks)
+            }
             Err(msg) => CallToolResult::error(vec![ContentBlock::text(msg)]),
         };
         Ok(result.into())

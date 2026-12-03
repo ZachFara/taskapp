@@ -7,11 +7,11 @@ use rmcp::model::Tool;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 use taskapp_core::{
-    ChangeSource, Db, EventInput, Issue, IssuePatch, NewIssue, PinKind, Project, PropertyDef,
-    PropertyKind, Relation, RelationKind, SelectOption, StatusCategory, TemplateInput, ViewDef,
-    backup, comments, cycles, events, history, import, insights, issues, labels, pins,
-    project_statuses, projects, properties, relations, search, statuses, templates, undo,
-    view_templates, views, workspace,
+    AttachmentData, AttachmentId, ChangeSource, Db, EventInput, Issue, IssuePatch, NewIssue,
+    PinKind, Project, PropertyDef, PropertyKind, Relation, RelationKind, SelectOption,
+    StatusCategory, TemplateInput, ViewDef, attachments, backup, comments, cycles, events, history,
+    import, insights, issues, labels, pins, project_statuses, projects, properties, relations,
+    search, statuses, templates, undo, view_templates, views, workspace,
 };
 
 type Res<T> = Result<T, String>;
@@ -33,7 +33,7 @@ const TOOLS: &[Row] = &[
     ),
     (
         "get_issue",
-        "One issue by key with its relations, comments and children. Args: key.",
+        "One issue by key with its relations, comments and children, plus the images pasted into its description and comments. Args: key.",
         &["key"],
     ),
     (
@@ -592,6 +592,35 @@ impl Server {
         let notes = comments::list(db, issue.id).await.map_err(|e| ce(&e))?;
         let kids = issues::children(db, issue.id).await.map_err(|e| ce(&e))?;
         Ok(json!({ "issue": issue, "relations": rels, "comments": notes, "children": kids }))
+    }
+
+    /// The images a `get_issue` result's description and comments point at with `(attachment:<id>)`.
+    /// One whose file is gone is left out; its reference is still in the text.
+    pub async fn images(&self, got: &Value) -> Vec<AttachmentData> {
+        let texts = std::iter::once(&got["issue"]["description"]).chain(
+            got["comments"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|c| &c["body"]),
+        );
+        let mut ids = Vec::new();
+        for text in texts.filter_map(Value::as_str) {
+            for rest in text.split("(attachment:").skip(1) {
+                if let Some(Ok(id)) = rest.split(')').next().map(str::parse::<i64>)
+                    && !ids.contains(&id)
+                {
+                    ids.push(id);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for id in ids {
+            if let Ok(img) = attachments::get(&self.db, AttachmentId(id)).await {
+                out.push(img);
+            }
+        }
+        out
     }
 
     async fn relation(&self, a: &Value) -> Res<Relation> {

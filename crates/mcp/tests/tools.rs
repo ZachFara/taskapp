@@ -706,3 +706,62 @@ fn project_status_priority_labels_and_properties_through_tools() {
     assert_eq!(p["properties"]["sponsor"], "sam");
     assert!(r[5].is_err(), "{:?}", r[5]);
 }
+
+#[test]
+fn get_issue_returns_pasted_images() {
+    let (_d, db) = tmp();
+    let png = b"\x89PNG\r\n\x1a\nfake".to_vec();
+    let jpg = b"\xff\xd8\xff\xe0fake".to_vec();
+    let rt = tokio::runtime::Runtime::new().expect("runtime");
+    rt.block_on(async {
+        let d = taskapp_core::Db::open(&db).await.expect("open");
+        taskapp_core::attachments::add(&d, &png, "image/png")
+            .await
+            .expect("png");
+        taskapp_core::attachments::add(&d, &jpg, "image/jpeg")
+            .await
+            .expect("jpg");
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_taskapp-mcp"))
+        .arg("--db")
+        .arg(&db)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    let calls = [
+        json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{
+            "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}),
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_issue",
+            "arguments":{"title":"shot","description":"![a](attachment:1) ![gone](attachment:99) ![again](attachment:1)"}}}),
+        json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"add_comment",
+            "arguments":{"key":"ABC-1","body":"see ![b](attachment:2)"}}}),
+        json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_issue","arguments":{"key":"ABC-1"}}}),
+    ];
+    let mut stdin = child.stdin.take().expect("stdin");
+    let mut lines = BufReader::new(child.stdout.take().expect("stdout")).lines();
+    let mut reply = None;
+    for c in calls {
+        writeln!(stdin, "{c}").expect("write");
+        if c.get("id").is_some() {
+            let v: Value =
+                serde_json::from_str(&lines.next().expect("reply").expect("line")).expect("json");
+            reply = Some(v);
+        }
+    }
+    drop(stdin);
+    child.wait().expect("exit");
+    let content = reply.expect("reply")["result"]["content"].clone();
+    let b64 = |b: &[u8]| base64::Engine::encode(&base64::engine::general_purpose::STANDARD, b);
+    assert_eq!(content[0]["type"], "text");
+    assert_eq!(
+        content[1],
+        json!({"type":"image","data":b64(&png),"mimeType":"image/png"})
+    );
+    assert_eq!(
+        content[2],
+        json!({"type":"image","data":b64(&jpg),"mimeType":"image/jpeg"})
+    );
+    assert_eq!(content.as_array().expect("array").len(), 3);
+}
