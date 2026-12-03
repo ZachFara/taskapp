@@ -22,7 +22,7 @@ import { scrubDef, seedViewTemplates, withDisplay } from './api.mock.views';
 import type {
   AppliedTemplate, Bar, Change, Measure, ProgressScope, Comment, Cycle, Decision, Goal, Event, EventInput, FieldRef, Filter, Issue, IssueTemplate, Label, LabelGroup, Layout, Link, Milestone,
   NewIssue, Pin, Placement, Project, ProjectRow, ProjectStatus, ProjectStatusCategory, PropertyAppliesTo, PropertyDef, Relation, Reschedule, SavedView, Status, FixedField, TemplateFields,
-  Due, FocusSession, TemplateInput, Value, ViewDef, ViewEntity, ViewFolder, ViewTemplate, WorkBlock,
+  Due, FocusSession, SyncStatus, TemplateInput, Value, ViewDef, ViewEntity, ViewFolder, ViewTemplate, WorkBlock,
 } from './bindings';
 
 export type MockSeed = {
@@ -36,6 +36,8 @@ export type MockSeed = {
   cycles?: Cycle[];
   decisions?: Decision[];
   goals?: Goal[];
+  /** What the sync status reads; all off when absent. */
+  sync?: SyncStatus;
   views?: SavedView[];
   pins?: Pin[];
   milestones?: Milestone[];
@@ -1586,7 +1588,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         return text;
       },
     },
-    sync: { status: async () => off, now: async () => off },
+    sync: { status: async () => seed.sync ?? off, now: async () => seed.sync ?? off },
     gcal: { connect: ok, listCalendars: async () => [['primary', 'Primary']] },
     reminders: { listLists: async () => [['1', 'Reminders']] },
   };

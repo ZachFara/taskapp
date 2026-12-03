@@ -52,26 +52,33 @@ describe('Shell', () => {
 
   it('sync_error_shows_indicator', async () => {
     const api = createMockApi();
-    api.sync.status = async () => ({ reminders: 'Off', gcal: { Error: { at: 'now', message: 'token expired' } }, export: 'Off' });
+    api.sync.status = async () => ({ reminders: 'Off', gcal: { Error: { at: new Date().toISOString(), message: 'invalid: token expired' } }, export: 'Off', backup: 'Off' });
     setApi(api);
     await open();
     expect(document.querySelector('.dot.error')).not.toBeNull();
-    expect(document.body.textContent).toContain('token expired');
+    expect(document.querySelector('.sync-btn')!.textContent).toContain('Google Calendar failed');
+    document.querySelector<HTMLButtonElement>('.sync-btn')!.click();
+    await settle();
+    // The panel says it in plain words, without the error kind, and where to look.
+    expect(document.body.textContent).toContain('Token expired. Check Settings > Calendar.');
+    expect(document.body.textContent).not.toContain('invalid:');
   });
 
   it('backup_error_shows_indicator', async () => {
     const api = createMockApi();
-    api.sync.status = async () => ({ reminders: 'Off', gcal: 'Off', export: 'Off', backup: { Error: { at: 'now', message: 'disk full' } } });
+    api.sync.status = async () => ({ reminders: 'Off', gcal: 'Off', export: 'Off', backup: { Error: { at: new Date().toISOString(), message: 'disk full' } } });
     setApi(api);
     await open();
     expect(document.querySelector('.dot.error')).not.toBeNull();
-    expect(document.body.textContent).toContain('disk full');
+    expect(document.querySelector('.sync-btn')!.textContent).toContain('Backups failed');
   });
 
-  it('shows_main_view_and_no_indicator_when_sync_is_off', async () => {
+  it('shows_main_view_and_says_sync_off_when_nothing_syncs', async () => {
     await open();
     expect(document.body.textContent).toContain('main view');
     expect(document.querySelector('.dot.error')).toBeNull();
+    expect(document.querySelector('.sync-btn')!.textContent).toContain('Sync off');
+    expect(document.body.textContent).not.toContain('Sync ok');
   });
 
   it('search_field_calls_back_and_the_buttons_run_their_commands', async () => {

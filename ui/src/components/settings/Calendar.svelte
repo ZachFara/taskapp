@@ -5,6 +5,8 @@
   import Button from '../../ui/Button.svelte';
   import Select from '../../ui/Select.svelte';
   import Switch from '../../ui/Switch.svelte';
+  import { features } from '../../lib/features.svelte';
+  import { refreshSync, rows, sync } from '../../lib/syncStatus.svelte';
 
   let enabled = $state(false);
   let calendars = $state<[string, string][]>([]);
@@ -15,11 +17,22 @@
   let storedCurrent = '';
 
   const items = $derived(calendars.map(([id, title]) => ({ value: id, label: title })));
-  const connected = $derived(calendars.length > 0);
+  // The footer's status decides here too, so this page cannot say "Not connected" while the calendar syncs.
+  const row = $derived(rows(sync.status, features)[0]);
+  const connected = $derived(calendars.length > 0 || row.tone === 'ok');
+  const status = $derived(
+    row.tone === 'error' ? 'Sync failed'
+    : !connected ? 'Not connected'
+    : !enabled ? 'Connected, notifications off'
+    : row.tone === 'ok' ? `Connected · synced ${row.when}` : 'Notifications on',
+  );
 
   onMount(async () => {
     storedEnabled = enabled = ((await api.settings.get('gcal_enabled')) as boolean | null) === true;
     storedCurrent = current = ((await api.settings.get('gcal_calendar_id')) as string | null) ?? '';
+    await refreshSync();
+    // Signed in already: fill the picker without asking to connect again. A failure leaves the status line to explain.
+    if (row.tone === 'ok') calendars = await api.gcal.listCalendars().catch(() => []);
   });
 
   $effect(() => {
@@ -41,6 +54,7 @@
     try {
       await api.gcal.connect();
       calendars = await api.gcal.listCalendars();
+      await refreshSync();
     } catch (e) {
       error = (e as { message?: string }).message ?? String(e);
     }
@@ -52,11 +66,12 @@
 <div class="st-card">
   <span
     class="st-status"
-    data-state={connected && enabled ? 'ok' : connected ? 'warn' : undefined}
+    data-state={row.tone === 'error' ? 'error' : connected && enabled ? 'ok' : connected ? 'warn' : undefined}
     data-status
-  >{!connected ? 'Not connected' : enabled ? 'Notifications on' : 'Connected, notifications off'}</span>
+  >{status}</span>
+  {#if row.tone === 'error'}<p class="st-error">{row.text}</p>{/if}
   <div class="st-actions">
-    <Button variant="primary" onclick={connect}>Connect Google Calendar</Button>
+    <Button variant={connected ? 'quiet' : 'primary'} onclick={connect}>{connected ? 'Reconnect' : 'Connect Google Calendar'}</Button>
   </div>
   <div class="st-actions">
     <Switch label="Enable Google Calendar" bind:checked={enabled} />

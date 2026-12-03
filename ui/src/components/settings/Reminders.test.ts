@@ -28,4 +28,21 @@ describe('Reminders', () => {
     await press(target, 'Authorize');
     expect(target.querySelector('[role="alert"]')?.textContent).toContain('refused');
   });
+
+  it('reads the same sync status as the footer', async () => {
+    const at = new Date().toISOString();
+    const status = (reminders: unknown) => ({ sync: { status: async () => ({ reminders, gcal: 'Off', export: 'Off', backup: 'Off' }) } });
+    let { target } = await mountSettings(Reminders, status({ Error: { at, message: 'invalid: Reminders access is off: press Authorize in Settings > Reminders' } }));
+    expect(statusText(target)).toBe('No access');
+    expect(target.textContent).toContain('macOS has not given Cairn access to Reminders');
+    ({ target } = await mountSettings(Reminders, status({ Ok: { at } })));
+    expect(statusText(target)).toMatch(/^Connected · imported \d+:\d\d [AP]M$/);
+  });
+
+  it('a chosen list is not "Not set up"', async () => {
+    const { api } = await mountSettings(Reminders);
+    await api.settings.set('reminders_list_id', 'r-1');
+    const { target } = await mountSettings(Reminders, { settings: { get: api.settings.get as never } });
+    expect(statusText(target)).not.toMatch(/not set up/i);
+  });
 });
