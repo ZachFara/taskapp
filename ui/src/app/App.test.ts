@@ -5,6 +5,7 @@ import { createMockApi } from '../lib/api.mock';
 import { features } from '../lib/features.svelte';
 import { setTheme } from '../lib/theme.svelte';
 import { refreshAll, selectedIssueId, statuses as statusStore } from '../lib/stores.svelte';
+import { selection } from '../lib/selection.svelte';
 import { say } from '../components/undoState.svelte';
 import App from './App.svelte';
 import CtxProbe from './testing/CtxProbe.svelte';
@@ -406,6 +407,25 @@ describe('command context', () => {
     selectedIssueId.value = issue.id;
     await settle();
     expect(q('[data-probe]')!.textContent).toBe(`/ctx-probe|${issue.id}|0`);
+  });
+});
+
+describe('stale focus', () => {
+  it('a row focused on another page is not an issue the page can act on', async () => {
+    await open('/ctx-probe');
+    selection.setColumns([]);
+    selection.focus(99);
+    selection.toggle(99);
+    const probe = () => q('[data-probe]')!.textContent;
+    selection.focus(98);
+    await settle();
+    expect(probe()).toBe('/ctx-probe||0');
+    selection.setColumns([[98, 99]]);
+    await settle();
+    expect(probe()).toBe('/ctx-probe||1');
+    selection.clear();
+    selection.focus(null);
+    selection.setColumns([]);
   });
 });
 

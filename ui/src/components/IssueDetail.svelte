@@ -103,12 +103,12 @@
       .then((l) => (siblings = l.map((i) => i.key)));
   });
 
-  const open = (k: string) => (onopen ? onopen(k) : navigate(`/issue/${k}`));
   // Closing the full page never leaves the app: back when there is somewhere to go back to, else home.
   const close = () => (onclose ? onclose() : history.length > 1 ? history.back() : navigate('/'));
   const step = (d: number) => {
     const at = siblings.indexOf(key) + d;
-    if (siblings.indexOf(key) >= 0 && siblings[at]) open(siblings[at]);
+    // On the page the arrows replace the entry, so Close goes back to the list it was opened from, not the last neighbour.
+    if (siblings.indexOf(key) >= 0 && siblings[at]) (onopen ?? ((k: string) => navigate(`/issue/${k}`, true)))(siblings[at]);
   };
   const togglePin = () => act(pin ? api.pins.unpin(pin.pin.id) : api.pins.pin('Issue', issue!.key, issue!.title));
   const toggleArchive = () => act(issue!.archived_at ? api.issues.restore(issue!.id) : api.issues.archive(issue!.id));

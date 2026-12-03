@@ -63,8 +63,9 @@
   // What commands see; getters keep it live, so the key engine never holds a stale copy.
   const ctx: Ctx = {
     get route() { return path; },
-    get selection() { return selection.selected; },
-    get focusedIssueId() { return selection.focused; },
+    // Only rows this page draws count; a focus or selection left behind by another page must not be acted on.
+    get selection() { return selection.selected.filter((id) => selection.shows(id)); },
+    get focusedIssueId() { return selection.shows(selection.focused) ? selection.focused : null; },
     get openIssueId() { return panelId ?? pageIssueId; },
     get layout() { return selection.layout; },
     get api() { return api; },

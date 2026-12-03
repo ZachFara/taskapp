@@ -36,7 +36,11 @@ const open = (c: Command, ctx: Ctx, count: number) =>
 
 /** Binds every command's shortcut; call once at the app root with a getter for the live context. */
 export function attachKeys(ctx: () => Ctx) {
-  return createKeys(() =>
+  // A dialog or popover closes itself on Esc before this listener runs, so look at the layers before it can.
+  let layered = false;
+  const look = () => (layered = !!document.querySelector(OPEN_LAYER));
+  addEventListener('keydown', look, true);
+  const off = createKeys(() =>
     listCommands(ctx(), { all: true }).flatMap((c: Command) =>
       keysOf(c).map((seq) => ({
         seq,
@@ -52,10 +56,14 @@ export function attachKeys(ctx: () => Ctx) {
         },
         run: (count: number) => {
           // An open dialog, menu, select or popover owns the plain keys; only `global` combos such as mod+k reach through.
-          if (!c.global && document.querySelector(OPEN_LAYER)) return;
+          if (!c.global && (layered || document.querySelector(OPEN_LAYER))) return;
           void open(c, ctx(), count);
         },
       })),
     ),
   );
+  return () => {
+    off();
+    removeEventListener('keydown', look, true);
+  };
 }
