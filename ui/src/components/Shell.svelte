@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { uiZoom } from '../lib/zoom';
   import RowDialogHost from './RowDialogHost.svelte';
   import ShutdownPanel from './ShutdownPanel.svelte';
   import type { Snippet } from 'svelte';
@@ -47,7 +48,6 @@
   let collapsed = $state(readFlag(COLLAPSED));
   let side: HTMLElement;
   // Widths are CSS px. Pointer positions are visual px, so they are divided by the interface zoom.
-  const zoom = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1;
   const sideWidth = () => sideW ?? (parseFloat(getComputedStyle(side).getPropertyValue('--sidebar-w')) || SIDE.def);
   let sheet: HTMLElement;
   let panelEl: HTMLElement;
@@ -141,7 +141,7 @@
   </header>
   <aside class="sidebar" bind:this={side} hidden={collapsed || focus}>
     {@render sidebar?.()}
-    <div class="edge side"><Splitter label="Resize sidebar" clamp={clampSide} fromPointer={(x) => x / zoom()} onchange={setSide} onreset={() => setSide(null)} /></div>
+    <div class="edge side"><Splitter label="Resize sidebar" clamp={clampSide} fromPointer={(x) => x / uiZoom()} onchange={setSide} onreset={() => setSide(null)} /></div>
   </aside>
   <div class="sheet" bind:this={sheet} data-panel={panelOpen ? '' : undefined}>
     <div class="main">
@@ -165,7 +165,7 @@
     {#if panelOpen}
       <aside class="panel" in:fly={{ x: 40, duration: ms('--dur-3'), easing: cubicOut }} out:fly={{ x: 40, duration: ms('--dur-out') }} bind:this={panelEl} style:--panel-w={panelW === null ? null : `${panelW}px`}>
         <div class="edge panel-edge">
-          <Splitter label="Resize panel" clamp={clampPanel} fromPointer={(x) => (sheet.getBoundingClientRect().right - x) / zoom()} onchange={setPanel} onreset={() => setPanel(null)} />
+          <Splitter label="Resize panel" clamp={clampPanel} fromPointer={(x) => (sheet.getBoundingClientRect().right - x) / uiZoom()} onchange={setPanel} onreset={() => setPanel(null)} />
         </div>
         <div class="contour" aria-hidden="true"><Contour rings={11} size={380} /></div>
         <div class="body">{@render panel?.()}</div>
