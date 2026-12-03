@@ -6,7 +6,8 @@
   import { archivedDef } from '../lib/deleteIssues.svelte';
   import { selection } from '../lib/selection.svelte';
   import CommandButton from './CommandButton.svelte';
-  import { dateOf, humanDate } from './detail/format';
+  import { dateTime, when } from './detail/format';
+  import { workspaceZone } from './views/dates';
   import Checkbox from '../ui/Checkbox.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import PageHeader from '../ui/PageHeader.svelte';
@@ -15,6 +16,8 @@
 
   let rows = $state<Issue[] | null>(null);
   let q = $state('');
+  let tz = $state(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  void workspaceZone().then((z) => (tz = z));
   const load = async () => (rows = (await api.views.query(archivedDef)) as Issue[]);
   const refresh = () => void load();
   onMount(() => {
@@ -64,7 +67,7 @@
           <Checkbox label={`Select ${i.key}`} checked={selection.selected.includes(i.id)} onchange={() => selection.toggle(i.id)} />
           <a class="key" href={`/issue/${i.key}`} onclick={(e) => open(e, i.key)}>{i.key}</a>
           <span class="title">{i.title}</span>
-          <span class="when">{i.archived_at ? humanDate(dateOf(i.archived_at)) : ''}</span>
+          {#if i.archived_at}<time class="when" datetime={i.archived_at} title={dateTime(i.archived_at, tz, { seconds: true })}>{when(i.archived_at, tz)}</time>{:else}<span class="when"></span>{/if}
         </li>
       {:else}
         <li class="none">No archived issue matches.</li>

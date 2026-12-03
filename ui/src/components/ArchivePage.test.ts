@@ -44,6 +44,8 @@ describe('the Archive page', () => {
   it('lists archived issues and searches them', async () => {
     const { a } = await setup();
     expect(document.querySelectorAll('li.row')).toHaveLength(2);
+    // When, in local words, not a UTC day.
+    expect(document.querySelector('li.row .when')!.textContent).toBe('Just now');
     const box = document.querySelector<HTMLInputElement>('input[placeholder="Search the archive"]')!;
     box.value = 'Older';
     box.dispatchEvent(new Event('input', { bubbles: true }));

@@ -1,15 +1,16 @@
 import type { Event } from '../../lib/bindings';
+import { clock } from '../detail/format';
 
 /** The start day of an event as `YYYY-MM-DD` (times are local wall-clock text). */
 export const startDay = (e: Event) => e.starts_at.slice(0, 10);
 /** The last day it covers. */
 export const endDay = (e: Event) => (e.ends_at ?? e.starts_at).slice(0, 10);
 
-/** "09:30 to 10:30", "09:30" or "All day". */
+/** "9:30 AM to 10:30 AM", "9:30 AM" or "All day", in the Mac's 12/24-hour style. */
 export function timeSpan(e: Event): string {
   if (e.all_day) return 'All day';
-  const from = e.starts_at.slice(11, 16);
-  return e.ends_at && e.ends_at.slice(0, 10) === startDay(e) ? `${from} to ${e.ends_at.slice(11, 16)}` : from;
+  const from = clock(e.starts_at.slice(11, 16));
+  return e.ends_at && e.ends_at.slice(0, 10) === startDay(e) ? `${from} to ${clock(e.ends_at.slice(11, 16))}` : from;
 }
 
 /** "Mon, Dec 10", formatted from the string so no zone shifts it. */

@@ -229,14 +229,40 @@ describe('IssueDetail', () => {
     const i = await open();
     await type('New comment', 'hello **there**');
     await click(button('Comment'));
-    expect(q('[aria-label=Comments]').innerHTML).toContain('<strong>there</strong>');
+    expect(q('[aria-label=Activity]').innerHTML).toContain('<strong>there</strong>');
+    expect(byLabel('New comment').value).toBe('');
     expect(await api.comments.list(i.id)).toHaveLength(1);
     await click(byLabel('Title'));
     await type('Title', 'Changed');
     q<HTMLFormElement>('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await settle();
-    expect(q('[aria-label=History]').textContent).toContain('Changed');
-    expect(q('[aria-label=History] h4').textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/);
+    const lines = [...document.querySelectorAll('[aria-label=Activity] li')];
+    const renamed = lines.find((l) => l.textContent!.includes('renamed it to “Changed”'))!;
+    expect(renamed.querySelector('time')!.textContent).toBe('Just now');
+    expect(lines.some((l) => l.textContent!.includes('You commented'))).toBe(true);
+  });
+
+  it('a_failed_comment_keeps_its_draft', async () => {
+    await open({}, {}, (a) => ({ ...a, comments: { ...a.comments, addComment: () => Promise.reject(new Error('disk full')) } }));
+    await type('New comment', 'keep me');
+    await click(button('Comment'));
+    expect(byLabel('New comment').value).toBe('keep me');
+    expect(q('[role=alert]').textContent).toContain('disk full');
+  });
+
+  it('activity_filters_by_author', async () => {
+    const i = await open();
+    await api.issues.update(i.id, { priority: 2 });
+    (await api.history.listFor('issue', String(i.id))).at(-1)!.source = 'Cli';
+    await click(byLabel('Title'));
+    await type('Title', 'Mine');
+    q<HTMLFormElement>('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await settle();
+    const text = () => q('[aria-label=Activity] ol').textContent!;
+    expect(text()).toContain('AI set priority to High');
+    await click(buttons().find((b) => b.textContent!.trim() === 'You')!);
+    expect(text()).not.toContain('AI set priority');
+    expect(text()).toContain('renamed it to “Mine”');
   });
 
   it('pin_and_archive_actions', async () => {
@@ -296,7 +322,7 @@ describe('IssueDetail', () => {
 
   it('empty_sections_are_one_line_without_an_illustration', async () => {
     await open();
-    for (const s of ['Sub-issues', 'Relations', 'Comments']) expect(q(`[aria-label=${s}]`).querySelector('.empty, svg.contour, [data-contour]')).toBeNull();
+    for (const s of ['Sub-issues', 'Relations', 'Activity']) expect(q(`[aria-label=${s}]`).querySelector('.empty, svg.contour, [data-contour]')).toBeNull();
     expect(q('[aria-label=Sub-issues]').textContent).toContain('No sub-issues');
     expect(q('[aria-label=Relations]').textContent).toContain('No relations');
     expect(q('[aria-label=Sub-issues]').querySelectorAll('input').length).toBe(1);
@@ -305,7 +331,7 @@ describe('IssueDetail', () => {
   it('sections_are_plain_headings_and_only_status_groups_get_bands', async () => {
     await open();
     expect(document.querySelectorAll('[data-step]').length).toBe(0);
-    for (const s of ['Sub-issues', 'Relations', 'Comments', 'Activity']) {
+    for (const s of ['Sub-issues', 'Relations', 'Activity']) {
       expect(q(`[data-section-heading="${s}"]`)).not.toBeNull();
     }
   });

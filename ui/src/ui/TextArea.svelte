@@ -50,6 +50,13 @@
     if (picker) picker.value = '';
     if (files.length) void attach(files);
   };
+  // Grows with its text; `rows` is the least it shows.
+  $effect(() => {
+    void value;
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${ta.scrollHeight + ta.offsetHeight - ta.clientHeight}px`;
+  });
   $effect(() => {
     const el = ta;
     if (!images || !el) return;
@@ -63,14 +70,16 @@
   <textarea bind:this={ta} class="field" {rows} {placeholder} {disabled} aria-label={label} aria-invalid={invalid || undefined} bind:value onpaste={paste} ondragover={over} ondrop={drop}></textarea>
 {/snippet}
 
-{#if images}
+{#if images || actions}
   <div class="wrap">
     {@render field()}
     <div class="img">
-      <Button icon="plus" variant="quiet" {disabled} onclick={() => picker?.click()}>Attach image</Button>
-      <input bind:this={picker} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden aria-label="Choose image" onchange={chosen} />
-      {@render actions?.()}
+      {#if images}
+        <Button icon="plus" variant="quiet" {disabled} onclick={() => picker?.click()}>Attach image</Button>
+        <input bind:this={picker} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden aria-label="Choose image" onchange={chosen} />
+      {/if}
       {#if error}<span class="err" role="alert">{error}</span>{/if}
+      {#if actions}<span class="actions">{@render actions()}</span>{/if}
     </div>
   </div>
 {:else}
@@ -80,6 +89,7 @@
 <style>
   .wrap { display: grid; gap: var(--s-2); }
   .img { display: flex; align-items: center; gap: var(--s-4); }
+  .actions { margin-left: auto; display: flex; align-items: center; gap: var(--s-4); }
   .err { color: var(--signal); font-size: var(--fs-xs); }
   .field {
     width: 100%;

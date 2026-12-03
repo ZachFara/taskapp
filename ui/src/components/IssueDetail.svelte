@@ -12,12 +12,11 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import StatusGlyph from '../ui/StatusGlyph.svelte';
   import TextInput from '../ui/TextInput.svelte';
-  import { dateOf, dateTime, humanDate } from './detail/format';
+  import { dateTime, when } from './detail/format';
   import { workspaceZone } from './views/dates';
-  import Comments from './detail/Comments.svelte';
   import FocusLog from './detail/FocusLog.svelte';
   import Description from './detail/Description.svelte';
-  import History from './detail/History.svelte';
+  import Activity from './detail/Activity.svelte';
   import Properties from './detail/Properties.svelte';
   import Relations from './detail/Relations.svelte';
   import SimilarIssues from './detail/SimilarIssues.svelte';
@@ -194,7 +193,7 @@
         {:else}
           <h2><button type="button" aria-label="Title" onclick={startTitle}>{issue.title}</button></h2>
         {/if}
-        {#if issue.archived_at}<p class="arch">Archived {humanDate(dateOf(issue.archived_at))}</p>{/if}
+        {#if issue.archived_at}<p class="arch">Archived {when(issue.archived_at, tz)}</p>{/if}
         {#if (isOn('process_inbox') && issue.hidden_until === null) || isOn('focus')}
           <p class="focus-entry">
             {#if isOn('process_inbox') && issue.hidden_until === null}<Button variant="quiet" icon="clock" onclick={() => dispatchEvent(new CustomEvent('command:palette.open', { detail: { page: 'issue.defer' } }))}>Defer</Button>{/if}
@@ -213,8 +212,7 @@
           <IssueEvents {issue} {act} {rev} />
           <IssueDecisions {issue} {rev} />
           <IssueLinks {issue} {act} {rev} />
-          <Comments {issue} {act} {rev} />
-          <History {issue} {rev} />
+          <Activity {issue} {act} {rev} />
         </main>
         <aside aria-label="Details">
           <h3>Details</h3>

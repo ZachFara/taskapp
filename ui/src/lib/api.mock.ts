@@ -1165,6 +1165,8 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         const at = now();
         const c = { id: next(comments), issue_id: getIssue(issue).id, body, created_at: at, updated_at: at };
         comments.push(c);
+        // Like the core: who wrote a comment is in its own history.
+        changes.push({ id: next(changes), at, source: 'Ui', entity: 'comment', entity_id: String(c.id), field: 'body', old_value: null, new_value: body });
         return c;
       },
       update: async (id, body) => Object.assign(find(comments, id, 'comment'), { body, updated_at: now() }),
