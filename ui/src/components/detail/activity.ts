@@ -12,7 +12,9 @@ export const WHO: Record<Who, string> = { you: 'You', ai: 'AI', imported: 'Impor
 
 /** A sentence piece: text, or a status or label drawn with its glyph. */
 export type Part = string | { status: Status } | { label: Label };
-export type Line = { key: string; at: string; who: Who; parts: Part[]; comment?: Comment };
+/** `name`: the AI's own name ("Curia") when it gave one. */
+export type Line = { key: string; at: string; who: Who; name?: string; parts: Part[]; comment?: Comment };
+type By = Pick<Change, 'source' | 'agent'>;
 
 type V = unknown;
 const has = (v: V) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
@@ -90,11 +92,11 @@ const CREATE_FIELDS = ['title', 'key', 'project_id', 'milestone_id', 'cycle_id',
  * shortcut: a step is guessed from time and author because Change does not carry its step id, so two separate
  * edits by one author within a second read as one line; add the step to Change if that ever misleads.
  */
-export function timeline(changes: Change[], comments: Comment[], commentSource: Map<number, ChangeSource>, ctx: Ctx, keys = new Map<number, string>()): Line[] {
+export function timeline(changes: Change[], comments: Comment[], commentBy: Map<number, By>, ctx: Ctx, keys = new Map<number, string>()): Line[] {
   const steps: Change[][] = [];
   for (const c of [...changes].sort((a, b) => a.id - b.id)) {
     const last = steps.at(-1)?.at(-1);
-    if (last && last.source === c.source && Date.parse(c.at) - Date.parse(last.at) < 1000) steps.at(-1)!.push(c);
+    if (last && last.source === c.source && last.agent === c.agent && Date.parse(c.at) - Date.parse(last.at) < 1000) steps.at(-1)!.push(c);
     else steps.push([c]);
   }
   const lines: Line[] = steps.map((step) => {
@@ -102,8 +104,11 @@ export function timeline(changes: Change[], comments: Comment[], commentSource: 
     const rest = created ? step.filter((c) => !(CREATE_FIELDS.includes(c.field) && c.old_value === null)) : step;
     const project = created ? step.find((c) => c.field === 'project_id' && c.new_value !== null) : undefined;
     const head: Part[][] = created ? [[`created this${project ? ` in ${ctx.projects.find((p) => p.id === project.new_value)?.name ?? 'a deleted project'}` : ''}`]] : [];
-    return { key: `c${step[0].id}`, at: step[0].at, who: whoOf(step[0].source), parts: join([...head, ...rest.flatMap((c) => sentence(c, ctx, keys))]) };
+    return { key: `c${step[0].id}`, at: step[0].at, who: whoOf(step[0].source), name: step[0].agent ?? undefined, parts: join([...head, ...rest.flatMap((c) => sentence(c, ctx, keys))]) };
   });
-  for (const c of comments) lines.push({ key: `m${c.id}`, at: c.created_at, who: whoOf(commentSource.get(c.id) ?? 'Ui'), parts: ['commented'], comment: c });
+  for (const c of comments) {
+    const by = commentBy.get(c.id);
+    lines.push({ key: `m${c.id}`, at: c.created_at, who: whoOf(by?.source ?? 'Ui'), name: by?.agent ?? undefined, parts: ['commented'], comment: c });
+  }
   return lines.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }

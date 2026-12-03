@@ -19,6 +19,8 @@ pub struct SinceStep {
     pub step: Option<i64>,
     pub label: String,
     pub source: ChangeSource,
+    /// The AI's name when it gave one, such as "Curia".
+    pub agent: Option<String>,
     /// When its newest change happened.
     pub at: DateTime<Utc>,
     pub created: Vec<IssueId>,
@@ -63,7 +65,7 @@ pub async fn report_from(db: &Db, since: DateTime<Utc>) -> Result<SinceReport> {
     // shortcut: every row since the marker is read at once; page it if a week of agent work gets slow.
     let rows = sqlx::query(&format!(
         "SELECT at, source, entity, entity_id, field, old_value IS NULL, step, step_label,
-                json_extract(new_value, '$.issue_id')
+                json_extract(new_value, '$.issue_id'), agent
          FROM changes WHERE at > ? AND undone = 0 AND source IN {OTHERS} ORDER BY id"
     ))
     .bind(since)
@@ -103,6 +105,7 @@ fn add(steps: &mut Vec<SinceStep>, r: &SqliteRow) {
                 step,
                 label: r.get::<Option<String>, _>(7).unwrap_or_default(),
                 source: serde_json::from_str(&source).unwrap_or(ChangeSource::Cli),
+                agent: r.get(9),
                 at: r.get(0),
                 created: Vec::new(),
                 changed: Vec::new(),

@@ -3,7 +3,7 @@ import type { Issue, SinceReport, SinceStep } from './bindings';
 import { receipt, summary, touched, windowText } from './since.svelte';
 
 const issue = (id: number, status_id: number, project_id: number | null = 1) => ({ id, key: `ABC-${id}`, title: `Issue ${id}`, status_id, project_id }) as Issue;
-const step = (s: Partial<SinceStep>): SinceStep => ({ step: 1, label: 'Filed', source: 'Cli', at: '2026-12-02T20:00:00Z', created: [], changed: [], commented: [], ...s });
+const step = (s: Partial<SinceStep>): SinceStep => ({ step: 1, label: 'Filed', source: 'Cli', agent: null, at: '2026-12-02T20:00:00Z', created: [], changed: [], commented: [], ...s });
 const report = (steps: SinceStep[], issues: Issue[]): SinceReport => ({ since: '2026-12-02T19:00:00Z', until: '2026-12-02T22:00:00Z', steps, issues, filed_by_you: 0 });
 
 describe('since sentences', () => {
@@ -15,6 +15,13 @@ describe('since sentences', () => {
   it('one of each reads in the singular', () => {
     const r = report([step({ created: [1], commented: [1] })], [issue(1, 1)]);
     expect(summary(r, new Set([1]))).toBe('AI filed 1 issue in 1 project and left 1 comment. 1 landed in your Inbox and needs a decision.');
+  });
+
+  it('names the AI when every step gave the same name', () => {
+    const one = report([step({ agent: 'Curia', created: [1, 2] }), step({ step: 2, agent: 'Curia', changed: [3] })], [issue(1, 1), issue(2, 1)]);
+    expect(summary(one, new Set())).toBe('Curia filed 2 issues in 1 project and changed 1 issue.');
+    const mixed = report([step({ agent: 'Curia', created: [1] }), step({ step: 2, changed: [3] })], [issue(1, 1)]);
+    expect(summary(mixed, new Set())).toMatch(/^AI filed/);
   });
 
   it('nothing new says since when', () => {

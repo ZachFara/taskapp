@@ -350,3 +350,64 @@ async fn a_stale_property_reference_does_not_fail_the_query() -> R {
     views::stats(&db, &stale).await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn created_by_and_changed_by_filter_and_show() -> R {
+    use taskapp_core::{Filter, IssuePatch, Op, issues::update};
+    let db = Db::open_in_memory().await?;
+    let new = |t: &str| NewIssue {
+        title: t.into(),
+        ..NewIssue::default()
+    };
+    let mine = issues::create(&db, new("ABC mine"), UI).await?;
+    let ai = history::as_agent(Some("Curia".into()), async {
+        issues::create(&db, new("ABC ai"), ChangeSource::Agent).await
+    })
+    .await?;
+    let imported = issues::create(&db, new("ABC old"), ChangeSource::Migration).await?;
+    let patch = IssuePatch {
+        title: Some("ABC mine, by AI".into()),
+        ..IssuePatch::default()
+    };
+    update(&db, mine.id, patch, ChangeSource::Cli).await?;
+    let by = |f: FixedField, v: &str| ViewDef {
+        filter: Some(Filter::Cond {
+            field: FieldRef::Fixed(f),
+            op: Op::Eq,
+            value: json!(v),
+        }),
+        ..ViewDef::default()
+    };
+    let ids = |v: Vec<taskapp_core::Issue>| v.iter().map(|i| i.id).collect::<Vec<_>>();
+    assert_eq!(
+        ids(views::query(&db, &by(FixedField::CreatedBy, "AI")).await?),
+        vec![ai.id]
+    );
+    assert_eq!(
+        ids(views::query(&db, &by(FixedField::CreatedBy, "You")).await?),
+        vec![mine.id]
+    );
+    assert_eq!(
+        ids(views::query(&db, &by(FixedField::CreatedBy, "Imported")).await?),
+        vec![imported.id]
+    );
+    assert_eq!(
+        ids(views::query(&db, &by(FixedField::ChangedBy, "AI")).await?),
+        vec![mine.id, ai.id]
+    );
+    let s = views::stats(&db, &ViewDef::default()).await?;
+    let row = |id| s.iter().find(|x| x.issue_id == id).ok_or("missing");
+    assert_eq!(
+        (
+            row(mine.id)?.created_by.as_deref(),
+            row(mine.id)?.changed_by.as_deref()
+        ),
+        (Some("You"), Some("AI"))
+    );
+    assert_eq!(
+        row(ai.id)?.created_by.as_deref(),
+        Some("Curia"),
+        "the column names the agent"
+    );
+    Ok(())
+}

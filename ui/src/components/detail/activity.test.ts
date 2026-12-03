@@ -46,8 +46,16 @@ describe('timeline', () => {
 
   it('puts_comments_in_the_same_timeline_with_their_author', () => {
     const c = { id: 7, issue_id: 1, body: 'hi', created_at: '2026-12-02T00:00:00Z', updated_at: '' } as Comment;
-    const lines = timeline([ch('2026-12-01T00:00:00Z', 'archived_at', null, 'x')], [c], new Map([[7, 'Agent']]), ctx);
+    const lines = timeline([ch('2026-12-01T00:00:00Z', 'archived_at', null, 'x')], [c], new Map([[7, { source: 'Agent', agent: null }]]), ctx);
     expect(lines.map((l) => [l.who, text(l.parts), l.comment?.body])).toEqual([['ai', 'commented', 'hi'], ['you', 'archived it', undefined]]);
+  });
+
+  it('names_the_ai_when_it_gave_its_name_and_splits_steps_by_name', () => {
+    const t = '2026-12-01T00:00:00Z';
+    const named = (field: string, agent: string | null) => ({ ...ch(t, field, null, 'x', 'Agent'), agent });
+    const c = { id: 8, issue_id: 1, body: 'hi', created_at: '2026-12-02T00:00:00Z', updated_at: '' } as Comment;
+    const lines = timeline([named('archived_at', 'Curia'), named('depth', null)], [c], new Map([[8, { source: 'Cli', agent: 'Night shift' }]]), ctx);
+    expect(lines.map((l) => [l.who, l.name])).toEqual([['ai', 'Night shift'], ['ai', 'Curia'], ['ai', undefined]]);
   });
 
   it('says_something_readable_for_relations_and_unknown_fields', () => {

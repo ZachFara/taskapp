@@ -83,7 +83,7 @@
   };
   const sub = (s: SinceStep) => {
     const parts = [s.created.length && `${s.created.length} filed`, s.changed.length && `${s.changed.length} changed`, s.commented.length && `${s.commented.length} comment${s.commented.length === 1 ? '' : 's'}`];
-    return [parts.filter(Boolean).join(', '), timeText(s.at, tz)].filter(Boolean).join(' · ');
+    return [s.agent, parts.filter(Boolean).join(', '), timeText(s.at, tz)].filter(Boolean).join(' · ');
   };
 
   async function markSeen() {

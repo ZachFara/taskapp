@@ -152,3 +152,25 @@ async fn reverted_steps_leave_the_report() -> R {
     assert_eq!(since::report_from(&db, start).await?.steps.len(), 0);
     Ok(())
 }
+
+#[tokio::test]
+async fn an_agents_name_is_recorded_per_step_and_named_in_the_report() -> R {
+    let db = Db::open_in_memory().await?;
+    let start = Utc::now() - Duration::seconds(1);
+    let a = history::as_agent(Some("  Curia ".into()), async {
+        history::step("Filed a", issues::create(&db, new("ABC a"), CLI)).await
+    })
+    .await?;
+    rename(&db, CLI, "Rename a", &a, "ABC a2").await?;
+    let report = since::report_from(&db, start).await?;
+    let names: Vec<_> = report.steps.iter().map(|s| s.agent.as_deref()).collect();
+    assert_eq!(
+        names,
+        vec![None, Some("Curia")],
+        "newest first, name trimmed"
+    );
+    let log = history::list_for(&db, "issue", &a.id.0.to_string()).await?;
+    assert_eq!(log[0].agent.as_deref(), Some("Curia"));
+    assert_eq!(log.last().ok_or("no change")?.agent, None);
+    Ok(())
+}

@@ -227,7 +227,14 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
   const now = () => new Date((tick = Math.max(Date.now(), tick + 1))).toISOString();
   // Issue history only, in the order the backend records it; other entities' history is not shown by any screen.
   const rec = (issue: number, field: string, old: Value, value: Value, source: Change['source'] = 'Ui') =>
-    void changes.push({ id: next(changes), at: now(), source, entity: 'issue', entity_id: String(issue), field, old_value: old, new_value: value });
+    void changes.push({ id: next(changes), at: now(), source, entity: 'issue', entity_id: String(issue), field, old_value: old, new_value: value, agent: null });
+  // core: views::made_by. Who made an issue's first or latest change: You, AI or Imported; `named` gives the AI's name.
+  const madeBy = (i: Issue, last: boolean, named = false): string | null => {
+    const own = changes.filter((c) => (c.entity === 'issue' || c.entity === 'row:issues') && c.entity_id === String(i.id));
+    const c = last ? own.at(-1) : own[0];
+    if (!c) return null;
+    return c.source === 'Agent' || c.source === 'Cli' ? (named && c.agent) || 'AI' : c.source === 'RemindersImport' || c.source === 'Migration' ? 'Imported' : 'You';
+  };
   const checkPin = (kind: Pin['kind'], target: string) => {
     const lower = target.toLowerCase();
     const valid = kind === 'Url' ? /^(https?|obsidian):\/\//.test(lower) : kind === 'Note' ? lower.startsWith('obsidian://') : target.trim() !== '';
@@ -282,6 +289,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
       RelationCount: relations.filter((r) => r.from === i.id || r.to === i.id).length,
       RelationKind: relations.filter((r) => r.from === i.id || r.to === i.id).map((r) => r.kind),
       CommentCount: comments.filter((c) => c.issue_id === i.id).length,
+      CreatedBy: madeBy(i, false), ChangedBy: madeBy(i, true),
     };
     return by[f.Fixed as keyof typeof by];
   }
@@ -1170,7 +1178,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         const c = { id: next(comments), issue_id: getIssue(issue).id, body, created_at: at, updated_at: at };
         comments.push(c);
         // Like the core: who wrote a comment is in its own history.
-        changes.push({ id: next(changes), at, source: 'Ui', entity: 'comment', entity_id: String(c.id), field: 'body', old_value: null, new_value: body });
+        changes.push({ id: next(changes), at, source: 'Ui', entity: 'comment', entity_id: String(c.id), field: 'body', old_value: null, new_value: body, agent: null });
         return c;
       },
       update: async (id, body) => Object.assign(find(comments, id, 'comment'), { body, updated_at: now() }),
@@ -1221,6 +1229,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
             issue_id: i.id, sub_total: kids.length, sub_done: kids.filter((c) => category(c) === 'Completed').length,
             relations: relations.filter((r) => r.from === i.id || r.to === i.id).length,
             comments: comments.filter((c) => c.issue_id === i.id).length,
+            created_by: madeBy(i, false, true), changed_by: madeBy(i, true, true),
           };
         }),
       save: (id, name, d, icon, color) => saveView(id, name, d, icon, color, 'issue'),
@@ -1711,7 +1720,7 @@ const history: Change[] = [
   ...MOVES.map(([n, ago, from, to]) => [n, ago, 'status_id', from, to] as const),
   ...REVISIONS.map(([n, ago, from, to]) => [n, ago, 'points', from, to] as const),
 ].map(([n, ago, field, old_value, new_value], id) => ({
-  id: id + 1, at: `${day(-ago)}T12:00:00Z`, source: 'Ui', entity: 'issue', entity_id: String(n), field, old_value, new_value,
+  id: id + 1, at: `${day(-ago)}T12:00:00Z`, source: 'Ui', entity: 'issue', entity_id: String(n), field, old_value, new_value, agent: null,
 }));
 const issues: Issue[] = rows.map((r, k) => {
   const n = k + 1;

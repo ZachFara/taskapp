@@ -22,6 +22,7 @@ export const BUILT_IN: { field: FieldRef; name: string }[] = [
   ['Milestone', 'Milestone'], ['Cycle', 'Cycle'], ['Parent', 'Parent'], ['StartDate', 'Start'], ['DueDate', 'Due'], ['Estimate', 'Estimate'], ['Points', 'Points'], ['Depth', 'Depth'], ['Repeat', 'Repeats'],
   ['WaitingOn', 'Waiting on'], ['FollowUp', 'Follow up'],
   ['SubIssueProgress', 'Sub-issues'], ['Checklist', 'Checklist'], ['RelationCount', 'Relations'], ['CommentCount', 'Comments'], ['CreatedAt', 'Created'], ['UpdatedAt', 'Updated'],
+  ['CreatedBy', 'Created by'], ['ChangedBy', 'Changed by'],
 ].map(([f, name]) => ({ field: { Fixed: f as FixedField }, name }));
 
 export const LIST_DEFAULT: FieldRef[] = ['Label', 'Project', 'DueDate', 'Estimate'].map((f) => ({ Fixed: f as FixedField }));
@@ -51,7 +52,7 @@ export type Ctx = {
 };
 export const emptyCtx: Ctx = { statuses: [], projects: [], cycles: [], labels: [], defs: [], tz: 'UTC', milestones: [], stats: new Map(), points: true };
 
-const STAT_FIELDS: (FixedField | undefined)[] = ['SubIssueProgress', 'RelationCount', 'CommentCount'];
+const STAT_FIELDS: (FixedField | undefined)[] = ['SubIssueProgress', 'RelationCount', 'CommentCount', 'CreatedBy', 'ChangedBy'];
 const usesStats = (d?: ViewDef) => [...(d?.columns ?? []), ...((d as DisplayDef | undefined)?.card_fields ?? [])].some((f) => STAT_FIELDS.includes(f.Fixed));
 
 /** Everything a field renderer looks up. Counts cost a query, so they load only when the view shows one. */

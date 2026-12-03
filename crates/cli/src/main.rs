@@ -1,4 +1,4 @@
-//! Command-line adapter over `taskapp-core`. Every write uses `ChangeSource::Cli`.
+//! Command-line adapter over `taskapp-core`. Every write uses `ChangeSource::Cli`, credited to `--agent` if given.
 
 mod api;
 mod archive;
@@ -32,6 +32,9 @@ struct Cli {
     /// Print JSON instead of a table.
     #[arg(long, global = true)]
     json: bool,
+    /// Your name as an AI ("Curia"), recorded with every change this command makes. Defaults to `$TASKAPP_AGENT`.
+    #[arg(long, global = true, value_name = "NAME")]
+    agent: Option<String>,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -843,7 +846,11 @@ enum PinCmd {
 async fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.json;
-    match Box::pin(run(cli)).await {
+    let agent = cli
+        .agent
+        .clone()
+        .or_else(|| std::env::var("TASKAPP_AGENT").ok());
+    match history::as_agent(agent, Box::pin(run(cli))).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             report(&err, json);
@@ -900,8 +907,9 @@ async fn run(cli: Cli) -> Result<()> {
     let mut words = Vec::new();
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--db" => drop(args.next()),
+            "--db" | "--agent" => drop(args.next()),
             "--json" => {}
+            a if a.starts_with("--agent=") => {}
             _ => words.push(a),
         }
     }

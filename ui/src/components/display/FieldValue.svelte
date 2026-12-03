@@ -86,6 +86,10 @@
 {:else if field.Fixed === 'CommentCount'}
   {@const stat = ctx.stats.get(issue.id)}
   <span class="num muted">{stat?.comments ?? 0}</span>
+{:else if field.Fixed === 'CreatedBy' || field.Fixed === 'ChangedBy'}
+  {@const stat = ctx.stats.get(issue.id)}
+  {@const by = field.Fixed === 'CreatedBy' ? stat?.created_by : stat?.changed_by}
+  {#if by}<span class="text muted">{by}</span>{/if}
 {:else if field.Fixed === 'DueDate'}
   {@const due = dueDay(issue, ctx.tz)}
   {#if due}<span class="num">{dayText(due)}</span>{/if}

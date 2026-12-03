@@ -293,6 +293,44 @@ fn cli_writes_record_cli_source() {
 }
 
 #[test]
+fn an_agent_name_is_recorded_from_the_flag_or_the_environment() {
+    let (_d, db) = fresh();
+    run(&db, &["--agent", "Curia", "add", "Write report"]);
+    let out = Command::cargo_bin("taskapp")
+        .expect("binary")
+        .env("TASKAPP_AGENT", "Night shift")
+        .args([
+            "--db",
+            db.to_str().expect("path"),
+            "issue",
+            "update",
+            "ABC-1",
+            "--title",
+            "Report",
+        ])
+        .output()
+        .expect("run taskapp");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let h = run_json(&db, &["history", "ABC-1"]);
+    let agents: Vec<_> = h
+        .as_array()
+        .expect("history")
+        .iter()
+        .map(|c| c["agent"].clone())
+        .collect();
+    assert_eq!(agents.first(), Some(&Value::from("Curia")), "{agents:?}");
+    assert_eq!(
+        agents.last(),
+        Some(&Value::from("Night shift")),
+        "{agents:?}"
+    );
+}
+
+#[test]
 fn property_delete_snapshots_first() {
     let (dir, db) = fresh();
     run(&db, &["property", "create", "note", "Note", "text"]);

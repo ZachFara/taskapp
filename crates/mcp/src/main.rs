@@ -19,7 +19,7 @@ use rmcp::{
     service::RequestContext,
     transport::stdio,
 };
-use taskapp_core::Db;
+use taskapp_core::{Db, history};
 use tools::Server;
 
 impl ServerHandler for Server {
@@ -40,11 +40,16 @@ impl ServerHandler for Server {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<rmcp::RoleServer>,
+        context: RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResponse, rmcp::ErrorData> {
         let args = serde_json::Value::Object(request.arguments.unwrap_or_default());
+        // Every change is credited to $TASKAPP_AGENT, or else to the client's own name ("claude-code").
+        let agent = std::env::var("TASKAPP_AGENT")
+            .ok()
+            .or_else(|| context.peer.peer_info().map(|p| p.client_info.name.clone()));
         // Failures are tool errors the model can read, never protocol errors or panics.
-        let result = match self.call(&request.name, args).await {
+        let result = match Box::pin(history::as_agent(agent, self.call(&request.name, args))).await
+        {
             Ok(v) => {
                 let mut blocks = vec![ContentBlock::text(v.to_string())];
                 if matches!(request.name.as_ref(), "get_issue" | "get_project") {

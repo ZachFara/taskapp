@@ -2,7 +2,7 @@ use std::{cell::Cell, future::Future};
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use sqlx::SqliteConnection;
+use sqlx::{Row, SqliteConnection};
 
 use crate::{Change, ChangeSource, Db, Error, Result};
 
@@ -20,6 +20,20 @@ struct Step {
 }
 
 tokio::task_local! { static STEP: Step; }
+tokio::task_local! { static AGENT: Option<String>; }
+
+/// Runs `f` with every change it records credited to `agent`, an AI's name such as "Curia". The name is trimmed
+/// and cut to 40 characters; a blank one counts as none.
+pub async fn as_agent<T>(agent: Option<String>, f: impl Future<Output = T>) -> T {
+    let name = agent
+        .map(|a| a.trim().chars().take(40).collect::<String>())
+        .filter(|a| !a.is_empty());
+    AGENT.scope(name, f).await
+}
+
+fn agent() -> Option<String> {
+    AGENT.try_with(Clone::clone).ok().flatten()
+}
 
 /// Runs `f` so that every change it records belongs to one undoable step. Inside another step it joins that one.
 ///
@@ -98,19 +112,20 @@ pub async fn record(
     let source = enc(&source)?;
     let old = edit.old.map(enc).transpose()?;
     let new = edit.new.map(enc).transpose()?;
-    sqlx::query!(
-        "INSERT INTO changes (at, source, entity, entity_id, field, old_value, new_value, step, step_label)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        at,
-        source,
-        entity,
-        entity_id,
-        edit.field,
-        old,
-        new,
-        step,
-        label
+    sqlx::query(
+        "INSERT INTO changes (at, source, entity, entity_id, field, old_value, new_value, step, step_label, agent)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
+    .bind(at)
+    .bind(source)
+    .bind(entity)
+    .bind(entity_id)
+    .bind(edit.field)
+    .bind(old)
+    .bind(new)
+    .bind(step)
+    .bind(label)
+    .bind(agent())
     .execute(tx)
     .await?;
     Ok(())
@@ -154,25 +169,32 @@ pub async fn record_past(
 /// # Errors
 /// Fails when the query fails or a stored row cannot be decoded.
 pub async fn list_for(db: &Db, entity: &str, entity_id: &str) -> Result<Vec<Change>> {
-    let rows = sqlx::query!(
-        r#"SELECT id AS "id!: i64", at AS "at: DateTime<Utc>", source, field, old_value, new_value
-           FROM changes WHERE entity = ? AND entity_id = ? ORDER BY id"#,
-        entity,
-        entity_id
+    let rows = sqlx::query(
+        "SELECT id, at, source, field, old_value, new_value, agent
+           FROM changes WHERE entity = ? AND entity_id = ? ORDER BY id",
     )
+    .bind(entity)
+    .bind(entity_id)
     .fetch_all(&db.pool)
     .await?;
-    rows.into_iter()
+    rows.iter()
         .map(|r| {
             Ok(Change {
-                id: r.id,
-                at: r.at,
-                source: dec(&r.source)?,
+                id: r.try_get("id")?,
+                at: r.try_get("at")?,
+                source: dec(r.try_get("source")?)?,
                 entity: entity.to_owned(),
                 entity_id: entity_id.to_owned(),
-                field: r.field,
-                old_value: r.old_value.as_deref().map(dec).transpose()?,
-                new_value: r.new_value.as_deref().map(dec).transpose()?,
+                field: r.try_get("field")?,
+                old_value: r
+                    .try_get::<Option<&str>, _>("old_value")?
+                    .map(dec)
+                    .transpose()?,
+                new_value: r
+                    .try_get::<Option<&str>, _>("new_value")?
+                    .map(dec)
+                    .transpose()?,
+                agent: r.try_get("agent")?,
             })
         })
         .collect()
