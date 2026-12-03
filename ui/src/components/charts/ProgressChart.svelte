@@ -52,6 +52,8 @@
   const mark = $derived(todayIndex(list, today));
   // Only what has happened is drawn after the fact: after today there is no data, so the actual lines stop there.
   const at = $derived(steps?.length && mark !== null ? Math.min(list.length - 1, mark + nowHour / 24) : (mark ?? list.length - 1));
+  // shortcut: 40px is a guess at the label's width; the label goes right of the line when it would reach the y ticks.
+  const nearStart = $derived(s.x(at) - box.left < 40);
   const all = $derived(timed(list, steps));
   const live = $derived.by(() => {
     const kept = all.filter((p) => p.at <= at);
@@ -128,7 +130,7 @@
 
         {#if mark !== null}
           <line class="today" x1={s.x(at)} x2={s.x(at)} y1={box.top - 4} y2={base} />
-          <text class="today-label" x={s.x(at) - 4} y={box.top + 4} text-anchor="end">Today</text>
+          <text class="today-label" x={s.x(at) + (nearStart ? 4 : -4)} y={box.top + 4} text-anchor={nearStart ? 'start' : 'end'}>Today</text>
         {/if}
         {#if hover !== null}<line class="guide" x1={s.x(hover)} x2={s.x(hover)} y1={box.top} y2={base} />{/if}
         {#each marks as m (m.tone)}<text class={`end-label ${m.tone}`} x={m.x + 6} y={m.y}>{m.text}</text>{/each}

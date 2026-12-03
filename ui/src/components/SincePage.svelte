@@ -154,7 +154,7 @@
             {@const p = projectOf(s)}
             <section class="grp" aria-label={s.label}>
               <h2>
-                {s.label} <span>{sub(s)}</span>
+                <span class="lbl">{s.label}</span> <span class="sub">{sub(s)}</span>
                 <span class="act">
                   {#if p && s.created.length >= BATCH}<Button onclick={() => navigate(`/project/${p.slug}`)}>Open project</Button>{/if}
                   {#if s.step != null}<Button onclick={() => ((reverting = s), (confirming = true))}>{s.created.length + s.changed.length > 1 ? 'Revert this batch' : 'Revert'}</Button>{/if}
@@ -207,9 +207,11 @@
   .finding p { margin: 0; }
   .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--s-7); align-items: start; }
   .groups { display: grid; gap: var(--s-7); min-width: 0; }
-  h2 { display: flex; align-items: baseline; gap: var(--s-4); margin: 0 0 var(--s-3); font-size: var(--fs-md); font-weight: 600; }
+  h2 { display: flex; align-items: center; gap: var(--s-4); margin: 0 0 var(--s-3); font-size: var(--fs-md); font-weight: 600; }
   h2 span { color: var(--muted); font-weight: 500; }
-  h2 .act { margin-left: auto; display: flex; gap: var(--s-3); }
+  h2 .act { margin-left: auto; display: flex; flex: none; gap: var(--s-3); }
+  h2 .lbl, h2 .sub { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  h2 .lbl { color: var(--ink); font-weight: 600; flex: none; max-width: 100%; }
   ul { margin: 0; padding: 0; list-style: none; }
   li a { display: grid; grid-template-columns: 16px 72px minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); min-height: var(--row-h); padding: 0 var(--s-4); border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; }
   li a:hover { background: var(--active); }
