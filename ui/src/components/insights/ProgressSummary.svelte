@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import ProgressChart from '../charts/ProgressChart.svelte';
   import type { Day, Step } from '../charts/geometry';
   import Button from '../../ui/Button.svelte';
@@ -20,13 +19,20 @@
   const pct = $derived(progress[1] ? (progress[0] / progress[1]) * 100 : 0);
   const charted = $derived(days.length >= 2 && days.some((d) => d.scope > 0));
 
-  onMount(async () => {
-    if (!(await chartsOn())) return;
-    now = await today();
-    hour = await hourNow();
-    const p = await progressToToday({ Project: projectId }, measure, 'auto', now);
-    days = p ? trim(p.days) : [];
-    steps = p?.steps;
+  // Refetches when the project changes and whenever the page hands in fresh progress (it reloads on every change);
+  // a late answer for an older run is dropped.
+  let seq = 0;
+  $effect(() => {
+    const id = projectId;
+    void progress;
+    const mine = ++seq;
+    void (async () => {
+      if (!(await chartsOn())) return;
+      const [d, h] = [await today(), await hourNow()];
+      const p = await progressToToday({ Project: id }, measure, 'auto', d);
+      if (mine !== seq) return;
+      [now, hour, days, steps] = [d, h, p ? trim(p.days) : [], p?.steps];
+    })();
   });
 </script>
 

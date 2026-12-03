@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { clearImageTarget, errorText, setImageTarget, uploadImage } from '../lib/images';
   import Button from './Button.svelte';
 
@@ -10,7 +11,8 @@
     disabled = false,
     invalid = false,
     images = false,
-  }: { value?: string; placeholder?: string; label: string; rows?: number; disabled?: boolean; invalid?: boolean; images?: boolean } = $props();
+    actions,
+  }: { value?: string; placeholder?: string; label: string; rows?: number; disabled?: boolean; invalid?: boolean; images?: boolean; actions?: Snippet } = $props();
 
   // `images`: a pasted or dropped image file, or one chosen with the button, is stored and its markdown inserted at the cursor.
   let ta: HTMLTextAreaElement | undefined = $state();
@@ -67,6 +69,7 @@
     <div class="img">
       <Button icon="plus" variant="quiet" {disabled} onclick={() => picker?.click()}>Attach image</Button>
       <input bind:this={picker} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden aria-label="Choose image" onchange={chosen} />
+      {@render actions?.()}
       {#if error}<span class="err" role="alert">{error}</span>{/if}
     </div>
   </div>

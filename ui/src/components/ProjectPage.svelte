@@ -176,7 +176,7 @@
       </div>
       <div class="issues"><ProjectIssues projectId={project.id} {layout} {def} onsort={sortHeading} /></div>
     </div>
-    {#if insights}<InsightsPanel kind="project" id={project.id} title={project.name} onclose={() => (insights = false)} />{/if}
+    {#if insights}{#key project.id}<InsightsPanel kind="project" id={project.id} title={project.name} onclose={() => (insights = false)} />{/key}{/if}
     </div>
   </div>
 
