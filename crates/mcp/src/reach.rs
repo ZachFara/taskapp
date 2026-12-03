@@ -31,7 +31,7 @@ pub const TOOLS: &[Row] = &[
     ),
     (
         "attach_image",
-        "Attach a PNG, JPEG, GIF or WebP image (10 MB at most) to an issue's description, or to one of its comments, so it shows inline in the app. Args: key, data (base64), mime (optional; must agree with the bytes), comment_id (optional), alt (optional text).",
+        "Attach a PNG, JPEG, GIF or WebP image (10 MB at most; check the size first, since a request over about 16 MB gets no reply at all) to an issue's description, or to one of its comments, so it shows inline in the app. Args: key, data (base64), mime (optional; must agree with the bytes), comment_id (optional), alt (optional text).",
         &["key", "data"],
     ),
     (
