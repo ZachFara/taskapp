@@ -2,7 +2,7 @@ import { isDate } from '../components/detail/format';
 
 /**
  * Wrap a date TextInput: `commit` runs on blur, Enter, or when the editor goes away, only if the value changed and
- * is a whole date (or cleared). A half-typed date reports '' with badInput set, which must not clear the field.
+ * is a whole date (or cleared) in 1900-2999; any other year puts the saved value back. A half-typed date reports '' with badInput set, which must not clear the field.
  */
 export function dateCommit(node: HTMLElement, commit: (v: string) => void) {
   const input = () => node.querySelector('input');
@@ -10,6 +10,8 @@ export function dateCommit(node: HTMLElement, commit: (v: string) => void) {
   const flush = () => {
     const el = input();
     if (!el || el.validity.badInput || el.value === last || !isDate(el.value)) return;
+    const year = Number(el.value.slice(0, 4));
+    if (el.value && (year < 1900 || year > 2999)) return void (el.value = last);
     last = el.value;
     commit(el.value);
   };

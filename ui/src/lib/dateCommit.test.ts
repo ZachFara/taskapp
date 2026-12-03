@@ -34,6 +34,18 @@ describe('dateCommit', () => {
     act.destroy();
     expect(commit).toHaveBeenLastCalledWith('2026-02-02');
   });
+  it('rejects years outside 1900-2999 and puts the saved value back', () => {
+    const { input, commit, node } = setup('2026-01-01');
+    for (const bad of ['0001-12-25', '1899-12-31', '3000-01-01']) {
+      input.value = bad;
+      node.dispatchEvent(new FocusEvent('focusout'));
+      expect(input.value).toBe('2026-01-01');
+    }
+    expect(commit).not.toHaveBeenCalled();
+    input.value = '1900-01-01';
+    node.dispatchEvent(new FocusEvent('focusout'));
+    expect(commit).toHaveBeenCalledWith('1900-01-01');
+  });
   it('ignores an unchanged value', () => {
     const { commit, node } = setup('2026-01-01');
     node.dispatchEvent(new FocusEvent('focusout'));
