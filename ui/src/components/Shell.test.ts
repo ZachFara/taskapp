@@ -6,6 +6,7 @@ import { createMockApi } from '../lib/api.mock';
 import Shell from './Shell.svelte';
 import { readFileSync } from 'node:fs';
 import { setTooltips } from '../lib/tooltips.svelte';
+import { selection } from '../lib/selection.svelte';
 
 // Glyph assertions below are the Mac ones whatever machine runs them.
 beforeEach(() => void vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel'));
@@ -95,7 +96,16 @@ describe('Shell', () => {
     expect(document.querySelector('header .tools')!.textContent).not.toContain('Create issue');
   });
 
+  it('legend_leaves_out_row_keys_when_the_page_has_no_rows', async () => {
+    selection.setColumns([]);
+    await open();
+    const legend = document.querySelector('footer.legend')!.textContent!;
+    expect(legend).toContain('commands');
+    for (const word of ['move', 'select', 'open', 'status']) expect(legend).not.toContain(word);
+  });
+
   it('legend_shows_the_keys_the_registry_holds', async () => {
+    selection.setColumns([[1]]);
     await open();
     const legend = document.querySelector('footer.legend')!.textContent!;
     expect(legend).toContain('move');

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publishRows, rowState } from '../lib/selection.svelte';
   import { dateCommit } from '../lib/dateCommit';
   import { cssDelta, cssPoint } from '../lib/zoom';
   import { onMount } from 'svelte';
@@ -30,6 +31,7 @@
 
   const days = $derived([today, addDays(today, 1)]);
   const groups = $derived(candidates(issues, statuses, nextIds, today, tz));
+  publishRows(() => groups.flatMap((g) => g.issues.map((i) => i.id)));
   const issueOf = (id: number) => issues.find((i) => i.id === id);
   const isDone = (id: number) => issueOf(id)?.completed_at != null;
   const onDay = (day: string) => events.filter((e) => !e.all_day && e.starts_at.slice(0, 10) === day);
@@ -204,7 +206,7 @@
         <h3>{g.label}</h3>
         <ul>
           {#each g.issues as i (i.id)}
-            <li>
+            <li data-key={i.key} {...rowState(i.id)}>
               <button class="cand" class:on={picked === i.id} aria-pressed={picked === i.id} data-issue={i.id} onpointerdown={(e) => e.button === 0 && begin({ kind: 'new', issue: i, x: e.clientX, y: e.clientY })} onclick={() => (picked = picked === i.id ? null : i.id)}>
                 <span class="key">{i.key}</span> <span class="t">{i.title}</span>
               </button>

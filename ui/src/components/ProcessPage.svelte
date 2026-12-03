@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publishRows, selection } from '../lib/selection.svelte';
   import { dateCommit } from '../lib/dateCommit';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
@@ -45,6 +46,9 @@
   let title = $state('');
 
   const current = $derived(order[at] as Issue | undefined);
+  // The one issue on the card is the row the keys act on.
+  publishRows(() => (current ? [current.id] : []));
+  $effect(() => selection.focus(current?.id ?? null));
   const left = $derived(order.length - gone.size);
   const iso = (days: number) => {
     const d = new Date();

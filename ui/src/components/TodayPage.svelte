@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publishRows, rowState } from '../lib/selection.svelte';
   import { dateCommit } from '../lib/dateCommit';
   import { onMount } from 'svelte';
   import { navigate } from '../app/routes';
@@ -66,6 +67,8 @@
   const projectOf = (i: Issue) => projects.find((p) => p.id === i.project_id);
   const doneStatus = $derived(statusNamed(statuses, 'done', 'Completed'));
   const nextStatus = $derived(statuses.find((s) => s.name.toLowerCase() === 'next'));
+  // The rows on screen, top to bottom, for j/k/x/s and the command menu.
+  publishRows(() => [...lists.overdue, ...lists.coming, ...lists.next, ...(picking ? lists.backlog.slice(0, PICK_SHOWN) : []), ...lists.done, ...(allAi ? lists.ai : lists.ai.slice(0, AI_SHOWN))].map((i) => i.id));
   const decisions = $derived(isOn('decisions') ? openDecisions().length : null);
 
   // One bulk write per click, so each is one undo step like the same change from the command menu.
@@ -85,7 +88,7 @@
 {#snippet row(i: Issue, meta?: import('svelte').Snippet)}
   {@const st = statusOf(i)}
   {@const p = projectOf(i)}
-  <li class="row" data-key={i.key}>
+  <li class="row" data-key={i.key} {...rowState(i.id)}>
     {#if st}<StatusGlyph category={st.category} icon={st.icon} color={st.color} size={14} label={st.name} />{/if}
     <span class="key">{i.key}</span>
     <a class="t" href={`/issue/${i.key}`} title={i.title} onclick={(e) => open(e, i)}>{i.title}</a>
