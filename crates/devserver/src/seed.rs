@@ -528,7 +528,11 @@ async fn issue(db: &Db, today: NaiveDate, r: &Row, k: usize) -> Result<()> {
         props.insert("effort".into(), json!(r.effort));
     }
     let opt = |id: i64| (id > 0).then_some(id);
-    let created = Utc::now() - chrono::Duration::days(30 - i64::try_from(k + 1).unwrap_or(0));
+    // 09:00 UTC like the mock, not the clock's time of day: progress steps order creation against the
+    // 12:00 history rows, so a clock-dependent hour made the mock and the real side disagree.
+    let day =
+        (Utc::now() - chrono::Duration::days(30 - i64::try_from(k + 1).unwrap_or(0))).date_naive();
+    let created = Utc.from_utc_datetime(&day.and_hms_opt(9, 0, 0).unwrap_or_default());
     issues::create(
         db,
         NewIssue {
