@@ -5,6 +5,8 @@
 //! property values, and every row of the tables in `rows.rs` (restored whole, same id). An entity this module
 //! does not know makes the step refuse with an error, so a step is applied whole or not at all.
 
+use std::collections::{HashMap, HashSet};
+
 use serde_json::{Map, Value, json};
 use sqlx::{Row, SqliteConnection};
 
@@ -144,7 +146,8 @@ pub async fn redo_for(db: &Db, who: ChangeSource) -> Result<UndoStatus> {
 /// Reverts one given step, whoever made it and however old, as undo would. Returns the owner's undo status.
 ///
 /// # Errors
-/// `Invalid` when the step does not exist or is already undone; otherwise as [`undo`].
+/// `Invalid` when the step does not exist or is already undone; `Conflict` naming the issue when a later step
+/// touched or points at what this step wrote; otherwise as [`undo`].
 pub async fn revert(db: &Db, step: i64) -> Result<UndoStatus> {
     run(db, true, Pick::Step(step)).await?;
     undo_status_for(db, ChangeSource::Ui).await
@@ -215,6 +218,9 @@ async fn run(db: &Db, undo: bool, pick: Pick) -> Result<UndoStatus> {
             c.entity, c.field
         )));
     }
+    if let Pick::Step(step) = pick {
+        later_work(&mut tx, step, &changes).await?;
+    }
     let src = if undo {
         ChangeSource::Undo
     } else {
@@ -240,6 +246,108 @@ async fn run(db: &Db, undo: bool, pick: Pick) -> Result<UndoStatus> {
         Pick::Step(_) => None,
     };
     status(db, who).await
+}
+
+/// A row a change is about: (table, primary key).
+type Thing = (String, String);
+
+/// Per table, its foreign keys as (column, table it points at).
+type Fks = HashMap<String, Vec<(String, String)>>;
+
+fn key_of(v: &Value) -> String {
+    v.as_str().map_or_else(|| v.to_string(), str::to_owned)
+}
+
+/// The row `c` wrote and, with `refs`, every row it points at (by foreign key, or the label an issue gained or
+/// lost): labelling with a label or commenting on an issue is work on that label or issue.
+async fn things(
+    tx: &mut SqliteConnection,
+    c: &Row_,
+    refs: bool,
+    fks: &mut Fks,
+) -> Result<Vec<Thing>> {
+    let mut out = Vec::new();
+    if let Some(table) = c.entity.strip_prefix(rows::ENTITY_PREFIX) {
+        out.push((table.to_owned(), c.entity_id.clone()));
+        if refs {
+            if !fks.contains_key(table) {
+                let list =
+                    sqlx::query_as("SELECT \"from\", \"table\" FROM pragma_foreign_key_list(?)")
+                        .bind(table)
+                        .fetch_all(&mut *tx)
+                        .await?;
+                fks.insert(table.to_owned(), list);
+            }
+            for (col, to) in fks.get(table).into_iter().flatten() {
+                for row in [&c.old, &c.new] {
+                    if let Some(v) = row.get(col).filter(|v| !v.is_null()) {
+                        out.push((to.clone(), key_of(v)));
+                    }
+                }
+            }
+        }
+    } else if c.entity == "issue" {
+        out.push(("issues".into(), c.entity_id.clone()));
+        if refs && c.field == "label" {
+            for v in [&c.old, &c.new].into_iter().filter(|v| !v.is_null()) {
+                out.push(("labels".into(), key_of(v)));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Refuses to revert `step` when a later step (not undone) touched or points at a row the step wrote: reverting
+/// would take back or hide that later work, for example through a cascading delete or an archive.
+async fn later_work(tx: &mut SqliteConnection, step: i64, batch: &[Row_]) -> Result<()> {
+    let mut fks = Fks::new();
+    let mut mine = HashSet::new();
+    for c in batch {
+        mine.extend(things(tx, c, false, &mut fks).await?);
+    }
+    // Undo and redo replays are not work of their own; the rows they replay carry the undone flag.
+    let later = sqlx::query(
+        "SELECT entity, entity_id, field, old_value, new_value, step_label FROM changes
+         WHERE id > (SELECT MAX(id) FROM changes WHERE step = ?1) AND step IS NOT ?1 AND undone = 0
+           AND source NOT IN ('\"Undo\"', '\"Redo\"') ORDER BY id",
+    )
+    .bind(step)
+    .fetch_all(&mut *tx)
+    .await?;
+    for r in later {
+        let c = Row_ {
+            entity: r.get(0),
+            entity_id: r.get(1),
+            field: r.get(2),
+            old: parse(r.get(3))?,
+            new: parse(r.get(4))?,
+        };
+        let Some((table, key)) = things(tx, &c, true, &mut fks)
+            .await?
+            .into_iter()
+            .find(|t| mine.contains(t))
+        else {
+            continue;
+        };
+        let label: Option<String> = r.get(5);
+        let issue = if c.entity == "issue" || c.entity == "row:issues" {
+            Some(c.entity_id.clone())
+        } else {
+            [&c.new, &c.old]
+                .into_iter()
+                .find_map(|row| row.get("issue_id").filter(|v| !v.is_null()).map(key_of))
+        };
+        let issue_key = match issue.and_then(|id| id.parse().ok()) {
+            Some(id) => issues::fetch(tx, IssueId(id)).await.ok().map(|i| i.key),
+            None => None,
+        };
+        let what = issue_key.unwrap_or_else(|| format!("{table} {key}"));
+        return Err(Error::Conflict(format!(
+            "{what} was changed later by \"{}\"; undo that by hand first, then revert this batch",
+            label.unwrap_or_else(|| "another change".into())
+        )));
+    }
+    Ok(())
 }
 
 /// Entities whose old descriptive rows ("created", "deleted", "name") sit beside the row snapshots that undo uses.

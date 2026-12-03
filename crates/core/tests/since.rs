@@ -3,7 +3,8 @@
 
 use chrono::{Duration, Utc};
 use taskapp_core::{
-    ChangeSource, Db, Error, Issue, IssuePatch, NewIssue, comments, history, issues, since, undo,
+    ChangeSource, Db, Error, Issue, IssuePatch, NewIssue, comments, history, issues, labels, since,
+    undo,
 };
 
 type R = Result<(), Box<dyn std::error::Error>>;
@@ -192,5 +193,56 @@ async fn ai_undo_walks_back_cli_and_agent_steps_never_the_owners() -> R {
     assert_eq!(title(&db, &b).await?, "ABC mine", "the owner's step stays");
     undo::redo_for(&db, CLI).await?;
     assert_eq!(title(&db, &a).await?, "ABC a2");
+    Ok(())
+}
+
+async fn step_of(db: &Db, label: &str) -> Result<i64, Box<dyn std::error::Error>> {
+    let report = since::report_from(db, Utc::now() - Duration::hours(1)).await?;
+    let s = report.steps.iter().find(|s| s.label == label);
+    Ok(s.and_then(|s| s.step).ok_or("no step")?)
+}
+
+#[tokio::test]
+async fn revert_refuses_when_the_owner_used_the_ais_new_label_since() -> R {
+    let db = Db::open_in_memory().await?;
+    let a = issues::create(&db, new("ABC a"), UI).await?;
+    let l = history::step("AI makes label", async {
+        labels::create(&db, "zzz", "blue", None, ChangeSource::Agent).await
+    })
+    .await?;
+    history::step("Owner labels a", labels::add_label(&db, a.id, l.id, UI)).await?;
+    let err = undo::revert(&db, step_of(&db, "AI makes label").await?)
+        .await
+        .err()
+        .ok_or("expected a conflict")?;
+    assert!(
+        matches!(&err, Error::Conflict(m) if m.contains(&a.key)),
+        "{err:?}"
+    );
+    assert_eq!(issues::get(&db, a.id).await?.label_ids, vec![l.id]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn revert_refuses_to_archive_an_ai_issue_the_owner_commented_on() -> R {
+    let db = Db::open_in_memory().await?;
+    let i = history::step("AI files", async {
+        issues::create(&db, new("ABC ai"), ChangeSource::Agent).await
+    })
+    .await?;
+    history::step(
+        "Owner comments",
+        comments::add_comment(&db, i.id, "my comment", None, UI),
+    )
+    .await?;
+    let err = undo::revert(&db, step_of(&db, "AI files").await?)
+        .await
+        .err()
+        .ok_or("expected a conflict")?;
+    assert!(
+        matches!(&err, Error::Conflict(m) if m.contains(&i.key)),
+        "{err:?}"
+    );
+    assert_eq!(issues::get(&db, i.id).await?.archived_at, None);
     Ok(())
 }
