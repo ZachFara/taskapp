@@ -30,6 +30,11 @@
     (rows ?? []).filter((i) => `${i.key} ${i.title}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (b.archived_at ?? '').localeCompare(a.archived_at ?? '')),
   );
   const all = $derived(shown.length > 0 && shown.every((i) => selection.selected.includes(i.id)));
+  // A search that hides a selected row drops it, so Delete never reaches rows the user cannot see.
+  $effect(() => {
+    const visible = new Set(shown.map((i) => i.id));
+    if (selection.selected.some((id) => !visible.has(id))) selection.selectAll(selection.selected.filter((id) => visible.has(id)));
+  });
   const open = (e: MouseEvent, key: string) => (e.preventDefault(), navigate(`/issue/${key}`));
 </script>
 

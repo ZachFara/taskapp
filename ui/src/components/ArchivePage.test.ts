@@ -52,6 +52,20 @@ describe('the Archive page', () => {
     expect(document.body.textContent).not.toContain(a.key + ' ');
   });
 
+  it('keeps only the rows the search shows selected, so Delete counts those', async () => {
+    const { api, a, b } = await setup();
+    selection.selectAll([a.id, b.id]);
+    const box = document.querySelector<HTMLInputElement>('input[placeholder="Search the archive"]')!;
+    box.value = 'Older';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(selection.selected).toEqual([b.id]);
+    await run(api, 'archive.delete', '/archive', selection.selected);
+    await settle();
+    expect(document.body.textContent).toContain('Delete 1 issue permanently?');
+    selection.clear();
+  });
+
   it('restores the selected issues', async () => {
     const { api, a } = await setup();
     await run(api, 'archive.restore', '/archive', [a.id]);
