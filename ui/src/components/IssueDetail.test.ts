@@ -28,6 +28,12 @@ async function type(label: string, value: string) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
   await settle();
 }
+// A date saves on blur, so typing alone must not write (MIT-715).
+async function typeDate(label: string, value: string) {
+  await type(label, value);
+  byLabel(label).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  await settle();
+}
 const click = async (el: Element | null) => {
   (el as HTMLElement).click();
   await settle();
@@ -111,10 +117,13 @@ describe('IssueDetail', () => {
     const spy = vi.spyOn(api.issues, 'update');
     await click(row('Due'));
     await type('Due date', '2026-12-05');
+    expect(spy).not.toHaveBeenCalled();
+    byLabel('Due date').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await settle();
     expect(spy).toHaveBeenCalledTimes(1);
     expect((await get(i.id)).due).toEqual({ Date: '2026-12-05' });
     expect(row('Due').textContent).toContain('Dec 5');
-    await type('Due date', '');
+    await typeDate('Due date', '');
     expect(spy).toHaveBeenLastCalledWith(i.id, { due: null });
     expect((await get(i.id)).due).toBeNull();
   });
@@ -168,6 +177,20 @@ describe('IssueDetail', () => {
     expect(q('[aria-label="Description preview"]').innerHTML).toContain('<em>text</em>');
     await click(button('Save'));
     expect((await get(i.id)).description).toBe('new *text*');
+  });
+
+  it('description_draft_survives_esc_and_is_restored', async () => {
+    const i = await open({ description: 'old' });
+    await click(byLabel('Edit description'));
+    await type('Description text', 'half done');
+    dispatchEvent(new Event('command:issue.detail.close'));
+    await settle();
+    expect(q('[aria-label=Description]').textContent).toContain('Unsaved draft');
+    expect((await get(i.id)).description).toBe('old');
+    await click(button('Resume editing'));
+    expect(byLabel('Description text').value).toBe('half done');
+    await click(button('Cancel'));
+    expect(q('[aria-label=Description]').textContent).not.toContain('Unsaved draft');
   });
 
   it('sub_issue_quick_add_and_progress', async () => {
@@ -295,7 +318,7 @@ describe('IssueDetail', () => {
   it('due_time_uses_a_time_input', async () => {
     await open({ project_id: 1 });
     await click(row('Due'));
-    await type('Due date', '2026-12-05');
+    await typeDate('Due date', '2026-12-05');
     await click(q('[aria-label="Due time"]'));
     expect(byLabel('Due time of day').type).toBe('time');
   });

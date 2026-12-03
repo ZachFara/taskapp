@@ -195,8 +195,12 @@
           <h2><button type="button" aria-label="Title" onclick={startTitle}>{issue.title}</button></h2>
         {/if}
         {#if issue.archived_at}<p class="arch">Archived {humanDate(dateOf(issue.archived_at))}</p>{/if}
-        {#if isOn('process_inbox') && issue.hidden_until === null}<p class="focus-entry"><Button variant="quiet" icon="clock" onclick={() => dispatchEvent(new CustomEvent('command:palette.open', { detail: { page: 'issue.defer' } }))}>Defer</Button></p>{/if}
-        {#if isOn('focus')}<p class="focus-entry"><Button variant="quiet" onclick={() => navigate(`/focus/${issue!.key}`)}>Focus on this issue</Button></p>{/if}
+        {#if (isOn('process_inbox') && issue.hidden_until === null) || isOn('focus')}
+          <p class="focus-entry">
+            {#if isOn('process_inbox') && issue.hidden_until === null}<Button variant="quiet" icon="clock" onclick={() => dispatchEvent(new CustomEvent('command:palette.open', { detail: { page: 'issue.defer' } }))}>Defer</Button>{/if}
+            {#if isOn('focus')}<Button variant="quiet" onclick={() => navigate(`/focus/${issue!.key}`)}>Focus on this issue</Button>{/if}
+          </p>
+        {/if}
       </div>
       {#if error}<p role="alert" class="error">{error}</p>{/if}
       <div class="cols">
@@ -246,7 +250,7 @@
   h2 button { display: block; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.03em; line-height: var(--lh-tight); }
   h2 button:hover { text-decoration: underline dotted; text-underline-offset: var(--s-2); }
   .arch { font-weight: 700; color: var(--signal); }
-  .focus-entry { margin: 0; }
+  .focus-entry { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-3); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--panel-w) - var(--s-4)); }
   main { display: grid; align-content: start; gap: var(--s-6); padding: var(--s-7) var(--s-8) var(--s-10); min-width: 0; }
   aside { padding: var(--s-7); background: var(--card); border-left: 1px solid var(--border); position: relative; overflow: hidden; }

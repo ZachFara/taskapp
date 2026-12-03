@@ -1,3 +1,9 @@
+<script module lang="ts">
+  import { SvelteMap } from 'svelte/reactivity';
+  // Unsaved drafts by issue id: Esc or stepping to another issue closes the editor but never drops the text.
+  const drafts = new SvelteMap<number, string>();
+</script>
+
 <script lang="ts">
   import type { Issue, IssuePatch } from '../../lib/bindings';
   import Button from '../../ui/Button.svelte';
@@ -6,16 +12,21 @@
   import { checklistLines, toggleLine } from './checklist';
   import IconButton from '../../ui/IconButton.svelte';
 
-  // `editing` lives in the screen so Esc can close it before the panel; Esc discards the draft.
+  // `editing` lives in the screen so Esc can close it before the panel; Esc keeps the draft (see `drafts`).
   let { issue, save, editing = $bindable(false) }: { issue: Issue; save: (p: IssuePatch) => void; editing?: boolean } = $props();
   let draft = $state('');
   let preview = $state(false);
 
   $effect(() => {
     if (editing) {
-      draft = issue.description;
+      draft = drafts.get(issue.id) ?? issue.description;
       preview = false;
     }
+  });
+  $effect(() => {
+    if (!editing) return;
+    if (draft === issue.description) drafts.delete(issue.id);
+    else drafts.set(issue.id, draft);
   });
   let box: HTMLElement | undefined = $state();
   // The key that opens the editor must not leak into the shortcut layer, so focus moves in with it.
@@ -24,6 +35,7 @@
   });
   const commit = () => {
     editing = false;
+    drafts.delete(issue.id);
     if (draft !== issue.description) save({ description: draft });
   };
   // A checkbox click rewrites its own line (the box numbering comes from markdown.ts). Anything else opens the editor.
@@ -48,7 +60,7 @@
     {:else}
       <TextArea label="Description text" images rows={8} bind:value={draft} />
     {/if}
-    <div class="acts"><Button variant="primary" onclick={commit}>Save</Button><Button onclick={() => (editing = false)}>Cancel</Button></div>
+    <div class="acts"><Button variant="primary" onclick={commit}>Save</Button><Button onclick={() => { drafts.delete(issue.id); editing = false; }}>Cancel</Button></div>
   {:else}
     <div class="view">
       <!-- Not a button: a checkbox inside a button is invalid. The text opens the editor; the pencil is the keyboard path. -->
@@ -57,6 +69,7 @@
       </div>
       <IconButton icon="edit" label="Edit description" onclick={() => (editing = true)} />
     </div>
+    {#if drafts.has(issue.id)}<p class="hint">Unsaved draft. <Button variant="quiet" onclick={() => (editing = true)}>Resume editing</Button></p>{/if}
   {/if}
 </section>
 

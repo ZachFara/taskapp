@@ -153,6 +153,8 @@ describe('ProjectPage', () => {
     const el = document.querySelector<HTMLInputElement>('input[aria-label="Start date value"]')!;
     el.value = '2026-12-01';
     el.dispatchEvent(new Event('input', { bubbles: true }));
+    expect((await api.projects.list())[0].start_date).toBeNull();
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await vi.waitFor(async () => expect((await api.projects.list())[0].start_date).toBe('2026-12-01'));
   });
 

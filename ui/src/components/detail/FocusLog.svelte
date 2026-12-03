@@ -10,7 +10,8 @@
 
   $effect(() => {
     rev;
-    api.focus.log(issue.id, null, null).then((s) => (sessions = s));
+    api.focus.log(issue.id, null, null)// shortcut: sessions under a minute are hidden here, not deleted; drop them in core when that is worth a migration.
+      .then((s) => (sessions = s.filter((x) => !x.ended_at || Date.parse(x.ended_at) - Date.parse(x.started_at) >= 60_000)));
   });
   const minutes = (s: FocusSession) => Math.round(((s.ended_at ? Date.parse(s.ended_at) : Date.now()) - Date.parse(s.started_at)) / 60_000);
   const total = $derived(sessions.reduce((n, s) => n + minutes(s), 0));
