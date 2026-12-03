@@ -583,9 +583,10 @@ export const cases: Case[] = [
   call('workspace: nothing was written by the failures', 'workspace_status'),
   call('workspace: setup renames, rekeys and sets the zone', 'workspace_setup', { name: ' Studio ', key: 'STU', timezone: 'Europe/Berlin' }),
   call('workspace: issues show the new key', 'issues_get', { id: 1 }),
-  call('workspace: the old key still resolves', 'issues_get_by_key', { key: 'ABC-1' }),
-  call('workspace: any well-formed prefix resolves by number', 'issues_get_by_key', { key: 'ZZZ-2' }),
-  call('workspace: a malformed key is NotFound', 'issues_get_by_key', { key: 'abc-2' }),
+  call('workspace: the old prefix is an error naming the right one', 'issues_get_by_key', { key: 'ABC-1' }),
+  call('workspace: any other prefix is the same error', 'issues_get_by_key', { key: 'ZZZ-2' }),
+  call('workspace: the current prefix resolves in any case', 'issues_get_by_key', { key: 'stu-2' }),
+  call('workspace: a malformed key is NotFound', 'issues_get_by_key', { key: 'STU-02' }),
   call('workspace: omitting the zone keeps the stored one', 'workspace_setup', { name: 'Studio', key: 'WRK', timezone: null }),
   call('workspace: pins resolve under the new prefix', 'pins_list_resolved'),
 
