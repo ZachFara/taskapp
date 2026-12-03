@@ -21,7 +21,7 @@ pub fn date(text: &str) -> Result<NaiveDate> {
 /// 90m, 2h, 1h30m or plain minutes.
 ///
 /// # Errors
-/// `Invalid` for anything else or a zero length.
+/// `Invalid` for anything else, a zero length or more than 24h.
 pub fn minutes(text: &str) -> Result<i64> {
     let bad = || Error::Invalid(format!("not a length (90m, 2h, 1h30m): {text}"));
     let (h, m) = match text.split_once('h') {
@@ -35,9 +35,18 @@ pub fn minutes(text: &str) -> Result<i64> {
             s.parse::<i64>().map_err(|_| bad())
         }
     };
-    let total = part(h)? * 60 + part(m)?;
+    let total = part(h)?
+        .checked_mul(60)
+        .and_then(|h| h.checked_add(part(m).ok()?))
+        .ok_or_else(bad)?;
     if total <= 0 {
         return Err(bad());
+    }
+    // A time block is within a day; anything longer is a typo, and huge values would overflow the end time.
+    if total > 24 * 60 {
+        return Err(Error::Invalid(format!(
+            "a time block is at most 24h: {text}"
+        )));
     }
     Ok(total)
 }
@@ -259,5 +268,14 @@ mod tests {
         assert_eq!(minutes("1h30m").expect("ok"), 90);
         assert_eq!(minutes("45").expect("ok"), 45);
         assert!(minutes("0m").is_err() && minutes("abc").is_err() && minutes("").is_err());
+    }
+
+    #[test]
+    fn absurd_lengths_are_refused_not_a_panic() {
+        assert_eq!(minutes("24h").expect("a day is fine"), 1440);
+        for text in ["24h1m", "200000000000m", "9999999999999999h"] {
+            let err = minutes(text).expect_err(text).to_string();
+            assert!(err.contains("24h"), "{text}: {err}");
+        }
     }
 }
