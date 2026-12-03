@@ -1345,6 +1345,8 @@ export type Change = {
 	field: string,
 	old_value: Value | null,
 	new_value: Value | null,
+	/**  The AI's name when it gave one (`--agent`, `TASKAPP_AGENT`, the MCP client). */
+	agent: string | null,
 };
 
 export type ChangeSource = "Ui" | "Agent" | "Cli" | "RemindersImport" | "Migration" | "System" | "Undo" | "Redo";
@@ -1553,7 +1555,11 @@ export type FixedField = "Title" | "Status" | "StatusCategory" | "Priority" | "P
 /**  Project views only: the project's issues, archived ones left out. */
 "IssueCount" | 
 /**  Project views only: shows progress as a percent with a scope and completed sparkline; sorts and filters as `Progress`. */
-"ProgressChart";
+"ProgressChart" | 
+/**  Issues only: who filed it, "You", "AI" or "Imported". */
+"CreatedBy" | 
+/**  Issues only: who changed it last, "You", "AI" or "Imported". */
+"ChangedBy";
 
 /**
  *  Active-kind days over cycle-time days, per finished issue that has a cycle time above zero (`n` of them).
@@ -1733,6 +1739,10 @@ export type IssueStats = {
 	sub_done: number,
 	relations: number,
 	comments: number,
+	/**  Who filed it: "You", "Imported", or the AI's name ("AI" when it gave none). `None` before history began. */
+	created_by: string | null,
+	/**  Who changed it last, in the same words. */
+	changed_by: string | null,
 };
 
 export type IssueTemplate = {
@@ -2133,6 +2143,8 @@ export type SinceStep = {
 	step: number | null,
 	label: string,
 	source: ChangeSource,
+	/**  The AI's name when it gave one, such as "Curia". */
+	agent: string | null,
 	/**  When its newest change happened. */
 	at: string,
 	created: IssueId[],

@@ -16,6 +16,7 @@ fn raw(db: &Path, calls: &[(&str, Value)]) -> (Value, Vec<Value>) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_taskapp-mcp"))
         .arg("--db")
         .arg(db)
+        .env_remove("TASKAPP_AGENT")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -358,5 +359,24 @@ fn guide_and_instructions_carry_the_conventions() {
     assert!(
         guide.contains("before_filing") && guide.contains("For AI"),
         "{guide}"
+    );
+}
+
+#[test]
+fn changes_are_credited_to_the_clients_name() {
+    let (_d, db) = tmp();
+    let got = session(&db, &[("create_issue", json!({"title":"ABC x"}))]);
+    let id = got[0].as_ref().expect("created")["id"].to_string();
+    let rt = tokio::runtime::Runtime::new().expect("runtime");
+    let log = rt
+        .block_on(async {
+            let db = taskapp_core::Db::open(&db).await?;
+            taskapp_core::history::list_for(&db, "issue", &id).await
+        })
+        .expect("history");
+    assert_eq!(
+        log[0].agent.as_deref(),
+        Some("t"),
+        "the initialize clientInfo name"
     );
 }
