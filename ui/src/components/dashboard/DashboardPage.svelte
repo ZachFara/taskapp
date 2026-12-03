@@ -46,8 +46,10 @@
   const all = $derived([...PRESETS.filter((p) => p.id !== 'custom'), ...cycles.map((c) => ({ id: `cycle:${c.id}`, label: c.name ?? `Cycle ${c.number}` })), PRESETS.at(-1)!].map((p) => ({ value: p.id, label: p.label })));
   // The follow-ups card is part of the Waiting for feature.
   const cardOn = (id: string) => id !== 'followups' || isOn('waiting');
-  const shown = $derived(orderedCards().filter((id) => cardOn(id) && !dashboard.hidden.includes(id)).map((id) => CARDS.find((c) => c.id === id)!));
   const followUps = $derived(waiting.filter((i) => i.follow_up !== null && i.follow_up <= today));
+  const props = $derived(metrics && { metrics, measure: dashboard.measure, filter: filterOf(dashboard.project, dashboard.label), cycle: range && 'Cycle' in range.scope ? range.scope.Cycle : null, stale, stuck, lastReview, today, waiting: followUps });
+  // A card with nothing in it is hidden unless Show empty cards is on.
+  const shown = $derived(orderedCards().filter((id) => { const c = CARDS.find((x) => x.id === id)!; return cardOn(id) && !dashboard.hidden.includes(id) && (dashboard.showEmpty || !props || !c.empty?.(props)); }).map((id) => CARDS.find((c) => c.id === id)!));
 
   // A stale answer (the range changed while it was loading) is dropped.
   let asked = 0;
@@ -84,6 +86,7 @@
     <Popover>
       {#snippet trigger(props)}<Button icon="eye" {...props}>Cards</Button>{/snippet}
       <ul class="cards" aria-label="Dashboard cards">
+        <li><Checkbox label="Show empty cards" checked={dashboard.showEmpty} onchange={() => set({ showEmpty: !dashboard.showEmpty })} /></li>
         {#each orderedCards().filter(cardOn) as id, i (id)}
           <li>
             <Checkbox label={CARDS.find((c) => c.id === id)!.title} checked={!dashboard.hidden.includes(id)} onchange={() => toggleCard(id)} />

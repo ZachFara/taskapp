@@ -56,8 +56,9 @@
 </Dialog>
 
 <style>
-  /* The dialog sits near the top; the list scrolls inside it and the filter above stays in view. */
-  .scroll { max-height: 50vh; margin-top: var(--s-5); overflow-y: auto; }
+  /* The dialog sits near the top; the list scrolls inside it and the filter above stays in view.
+     contain: inline-size stops the three columns from widening the dialog past its own width at large zoom. */
+  .scroll { max-height: 50vh; margin-top: var(--s-5); overflow-y: auto; contain: inline-size; }
   .sheet { columns: 3; column-gap: var(--s-7); }
   .sheet > :global(*) { break-inside: avoid; }
   section { display: grid; gap: var(--s-2); margin-bottom: var(--s-5); }
