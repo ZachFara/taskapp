@@ -164,7 +164,8 @@ enum ApiCmd {
     List,
     /// Show an operation's argument names and types.
     Describe { name: String },
-    /// Call an operation with a JSON object of named arguments.
+    /// Call an operation with a JSON object of named arguments. Deletes need "yes": true; backups go only to the
+    /// usual backup directory; marking Since you looked as seen is the owner's and refused.
     Call {
         name: String,
         #[arg(long, default_value = "{}")]

@@ -26,7 +26,7 @@ pub const TOOLS: &[Row] = &[
     ),
     (
         "api_call",
-        "Run one app operation with ids, not names. One undoable step. Args: name, args (a JSON object as api_describe shows).",
+        "Run one app operation with ids, not names. One undoable step. Args: name, args (a JSON object as api_describe shows). Deletes need \"yes\": true in args; backups go only to the usual backup directory; history_mark_seen is the owner's and refused.",
         &["name"],
     ),
     (
