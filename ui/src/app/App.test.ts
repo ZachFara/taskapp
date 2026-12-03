@@ -122,6 +122,17 @@ describe('sidebar and frame', () => {
     expect(q('header.topbar nav[aria-label=Breadcrumb]')!.textContent).toContain('Cycles');
   });
 
+  it('names_pages_by_their_title_not_the_route', async () => {
+    for (const [path, name] of [['/tickler', 'Tickler'], ['/plan', 'Today plan'], ['/next', 'Next actions'], ['/archive', 'Archive'], ['/focus/ABC-1', 'ABC-1']]) {
+      await open(path);
+      expect(q('header.topbar nav[aria-label=Breadcrumb]')!.textContent!.trim().endsWith(name), path).toBe(true);
+      expect(document.title).toContain(`${name} · Cairn`);
+      unmount(app!);
+      app = null;
+      document.body.innerHTML = '';
+    }
+  }, 60_000);
+
   it('breadcrumb_on_a_view_links_back_to_all_views', async () => {
     await open('/view/1');
     const link = q('header.topbar nav[aria-label=Breadcrumb] a') as HTMLAnchorElement;

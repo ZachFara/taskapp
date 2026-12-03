@@ -1,6 +1,6 @@
 <script lang="ts">
   import { selection } from '../lib/selection.svelte';
-  import { onMount, type Component } from 'svelte';
+  import { onMount, tick, type Component } from 'svelte';
   import type { FieldRef, Layout, SavedView, Sort, ViewDef } from '../lib/bindings';
   import { nextSort } from '../lib/viewSort';
   import { api } from '../lib/api';
@@ -251,6 +251,11 @@
       on('command:view.resetToTemplate', resetToTemplate),
       on('command:insights.toggle', () => (insights = !insights)),
       on('command:view.quickFilter', () => (quickOpen ? closeQuick() : (quickOpen = true))),
+      on('command:view.find', async () => {
+        quickOpen = true;
+        await tick();
+        document.querySelector<HTMLInputElement>('.quick input')?.focus();
+      }),
       on('command:view.saveToView', saveToView),
       on('command:view.resetToSaved', resetToSaved),
       on('command:icon.change', () => (iconOpen = true)),

@@ -24,7 +24,7 @@
 </div>
 
 <style>
-  .tabs { flex: none; display: flex; gap: var(--s-1); padding: var(--s-2) var(--s-2) 0; background: var(--raised); border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tabs { user-select: none; -webkit-user-select: none; flex: none; display: flex; gap: var(--s-1); padding: var(--s-2) var(--s-2) 0; background: var(--raised); border-bottom: 1px solid var(--border); overflow-x: auto; }
   .tab { flex: 0 1 200px; min-width: 0; display: flex; align-items: center; border-radius: var(--r-ctl) var(--r-ctl) 0 0; color: var(--muted); }
   .tab:hover { color: var(--ink); }
   .tab.on { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 0 var(--sheet); }

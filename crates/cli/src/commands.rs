@@ -1140,7 +1140,7 @@ async fn comment(db: &Db, cmd: CommentCmd) -> Result<Value> {
     val(comments::add_comment(db, id, &body, at, source(migration)).await?)
 }
 
-const APP_HELPER: &str = "/Applications/taskapp.app/Contents/MacOS/reminders-helper";
+const APP_HELPER: &str = "/Applications/Cairn.app/Contents/MacOS/reminders-helper";
 
 /// The app's own sync steps for Reminders and Google Calendar, once. The CLI cannot reach a running app,
 /// so it does the work itself; a step whose feature is switched off is skipped and says so.
