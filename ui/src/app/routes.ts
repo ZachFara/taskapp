@@ -15,6 +15,7 @@ import MyIssuesPage from '../components/MyIssuesPage.svelte';
 import PlanPage from '../components/PlanPage.svelte';
 import ProcessPage from '../components/ProcessPage.svelte';
 import ReviewPage from '../components/ReviewPage.svelte';
+import SincePage from '../components/SincePage.svelte';
 import PinnedPage from '../components/PinnedPage.svelte';
 import ProjectPage from '../components/ProjectPage.svelte';
 import ProjectsPage from '../components/ProjectsPage.svelte';
@@ -43,6 +44,7 @@ export const routes: { pattern: string; component: Component }[] = [
   { pattern: '/goal/:id', component: GoalPage },
   { pattern: '/next', component: NextPage },
   { pattern: '/waiting', component: WaitingPage },
+  { pattern: '/since', component: SincePage },
   { pattern: '/tickler', component: TicklerPage },
   { pattern: '/events', component: EventsPage },
   { pattern: '/event/:id', component: EventPage },

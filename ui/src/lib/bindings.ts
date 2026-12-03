@@ -1152,6 +1152,27 @@ export const commands = {
 	 * # Errors
 	 * As that command.
 	 */
+	historyRevertStep: (step: number, options?: InvokeOptions) => __TAURI_INVOKE<UndoStatus>("history_revert_step", { step }, options),
+	/**
+	 * Forwards to the command of the same name.
+	 * 
+	 * # Errors
+	 * As that command.
+	 */
+	historySince: (options?: InvokeOptions) => __TAURI_INVOKE<SinceReport>("history_since", undefined, options),
+	/**
+	 * Forwards to the command of the same name.
+	 * 
+	 * # Errors
+	 * As that command.
+	 */
+	historyMarkSeen: (at: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("history_mark_seen", { at }, options),
+	/**
+	 * Forwards to the command of the same name.
+	 * 
+	 * # Errors
+	 * As that command.
+	 */
 	settingsGet: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<Value | null>("settings_get", { key }, options),
 	/**
 	 * Forwards to the command of the same name.
@@ -2093,6 +2114,32 @@ export type ShutdownState = {
 	done_today: boolean,
 	/**  Days in a row finished, ending today (or yesterday, until today is finished). */
 	streak: number,
+};
+
+export type SinceReport = {
+	since: string,
+	/**  When the report was made; mark seen up to here so nothing that came in meanwhile is skipped. */
+	until: string,
+	/**  Newest first. */
+	steps: SinceStep[],
+	/**  Every issue the steps name, as it is now. */
+	issues: Issue[],
+	filed_by_you: number,
+};
+
+/**  One step by someone else: what it filed, changed and commented on. */
+export type SinceStep = {
+	/**  `None` for changes made outside any step; those cannot be reverted. */
+	step: number | null,
+	label: string,
+	source: ChangeSource,
+	/**  When its newest change happened. */
+	at: string,
+	created: IssueId[],
+	/**  Issues it edited but did not create. */
+	changed: IssueId[],
+	/**  One entry per comment it added. */
+	commented: IssueId[],
 };
 
 /**  A source row that will not be imported. `row` counts from 1 (CSV: the header is row 1). */

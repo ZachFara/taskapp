@@ -107,6 +107,7 @@ pub const FEATURES: &[(&str, &str)] = &[
     ("goals", "feature_goals"),
     ("waiting", "feature_waiting"),
     ("contexts", "feature_contexts"),
+    ("since", "feature_since"),
 ];
 
 /// Switches that start off; a never-written one is off.

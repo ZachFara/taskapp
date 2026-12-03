@@ -86,7 +86,18 @@ describe('UndoToast', () => {
     expect(toast()).toBeNull();
     press(document.body, 'z', { metaKey: true });
     await settle();
-    expect(toast()?.textContent).toContain('Undone');
+    expect(toast()?.textContent).toContain('Undid:');
+  });
+
+  it('the undo and redo toasts name the step', async () => {
+    await write();
+    const { undo: label } = await api.history.undoStatus();
+    toastButton('Undo')!.click();
+    await settle();
+    expect(toast()?.textContent).toContain(`Undid: ${label![0].toLowerCase()}${label!.slice(1)}`);
+    toastButton('Redo')!.click();
+    await settle();
+    expect(toast()?.textContent).toContain(`Redid: ${label![0].toLowerCase()}${label!.slice(1)}`);
   });
 
   it('with change notifications off, an error toast still shows', async () => {
@@ -199,7 +210,7 @@ describe('UndoToast', () => {
     toastButton('Undo')!.click();
     await settle();
     expect(undo).toHaveBeenCalledTimes(1);
-    expect(toast()?.textContent).toContain('Undone');
+    expect(toast()?.textContent).toContain('Undid:');
     expect(toastButton('Redo')).toBeDefined();
   });
 
