@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '../lib/plural';
   import { shutdown } from '../lib/shutdown.svelte';
   import CommandButton from './CommandButton.svelte';
   import Checkbox from '../ui/Checkbox.svelte';
@@ -10,7 +11,6 @@
   const toggle = (id: number, on: boolean) => {
     shutdown.picked = on ? [...shutdown.picked, id] : shutdown.picked.filter((x) => x !== id);
   };
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 </script>
 
 <Dialog bind:open={shutdown.open} title="Shutdown" size="md">

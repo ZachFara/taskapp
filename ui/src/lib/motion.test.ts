@@ -26,6 +26,9 @@ describe('animation speed', () => {
     expect(root().style.getPropertyValue('--motion-scale')).toBe('0');
     expect(localStorage.getItem('cairn.animationSpeed')).toBe('off');
     expect(root().hasAttribute('data-motion-set')).toBe(true);
+    expect(root().hasAttribute('data-motion-off')).toBe(true);
+    setSpeed('normal');
+    expect(root().hasAttribute('data-motion-off')).toBe(false);
   });
 
   it('Fast and Slow scale the durations', () => {

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { undoToast } from '../../components/undoState.svelte';
 import { attachKeys } from './index';
 import { defineCommand, type Ctx } from './registry';
 
@@ -16,7 +17,15 @@ const plain = vi.fn();
 defineCommand({ id: 'test.count', label: 'Count', icon: 'plus', group: 'Test', shortcut: 'Q', run: (_c, n) => count(n) });
 defineCommand({ id: 'test.plain', label: 'Plain', icon: 'plus', group: 'Test', shortcut: 'W', run: plain });
 
+defineCommand({ id: 'test.boom', label: 'Boom', icon: 'plus', group: 'Test', shortcut: 'E', run: async () => { throw { message: 'Disk full' }; } });
+
 describe('attachKeys', () => {
+  it('a_failing_command_says_so_instead_of_staying_silent', async () => {
+    detach = attachKeys(() => ctx);
+    press('E', { shiftKey: true });
+    await vi.waitFor(() => expect(undoToast.items.at(-1)).toMatchObject({ label: 'Disk full', tone: 'error' }));
+  });
+
   it('passes_the_typed_count_to_run', () => {
     detach = attachKeys(() => ctx);
     press('7');

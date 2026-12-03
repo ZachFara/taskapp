@@ -268,7 +268,7 @@
   .cand { display: flex; gap: var(--s-4); width: 100%; min-height: var(--row-h); align-items: center; padding: 0 var(--s-4); border: 1px solid transparent; border-radius: var(--r-ctl); background: none; color: inherit; text-align: left; cursor: grab; touch-action: none; }
   .cand:hover, .cand.on { background: var(--active); }
   .cand.on { border-color: var(--border); }
-  .key { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .key { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .col { position: relative; border: 1px solid var(--border); border-radius: var(--r-ctl); user-select: none; }
   .col.over { background: var(--active); }

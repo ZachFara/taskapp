@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '../../lib/plural';
   import { api } from '../../lib/api';
   import type { ImportPlan } from '../../lib/bindings';
   import { navigate } from '../../app/routes';
@@ -223,7 +224,7 @@
           <p class="note">Not imported: {plan.unmapped.join(', ')}</p>
         {/if}
         <div class="actions">
-          <Button variant="primary" disabled={count === 0} onclick={apply}>Import {count} issues</Button>
+          <Button variant="primary" disabled={count === 0} onclick={apply}>Import {plural(count, 'issue')}</Button>
         </div>
       </div>
     {:else if plan && !planValid}
@@ -232,7 +233,7 @@
 
     {#if done && !undone}
       <div class="step done">
-        <h2>Imported {done.created} issues</h2>
+        <h2>Imported {plural(done.created, 'issue')}</h2>
         {#each done.warnings as w, i (i)}<p class="note">{w}</p>{/each}
         <div class="actions">
           <Button variant="quiet" onclick={undo}>Undo import</Button>

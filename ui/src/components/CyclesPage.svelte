@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '../lib/plural';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { Cycle, Issue, Placement, SavedView, Status, ViewFolder } from '../lib/bindings';
@@ -190,7 +191,7 @@
                     <span class="meter" role="progressbar" aria-label="Progress" aria-valuenow={c.done} aria-valuemax={c.total}><span class="fill" style:width={`${c.total ? (c.done / c.total) * 100 : 0}%`}></span></span>
                     {#if charts && group.band === 'past'}<CycleSpark cycleId={c.id} name={title(c)} />{/if}
                     <span class="progress">{c.done} of {c.total} done</span>
-                    {#if group.band === 'current'}<span class="left">{daysLeft(c)} days left</span>{/if}
+                    {#if group.band === 'current'}<span class="left">{plural(daysLeft(c), 'day')} left</span>{/if}
                   </ListRow></span>
                   </RowActions>
                   {#if group.band === 'current' && next}

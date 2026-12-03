@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '../../lib/plural';
   import { onMount } from 'svelte';
   import { api } from '../../lib/api';
   import { PRIORITY_OPTIONS } from '../../lib/priority';
@@ -149,7 +150,7 @@
     error = '';
     try {
       const r = await api.templates.apply(draft.id, {});
-      note = `Created ${r.issue.title}${r.sub_issues.length ? ` with ${r.sub_issues.length} sub-issues` : ''}.`;
+      note = `Created ${r.issue.title}${r.sub_issues.length ? ` with ${plural(r.sub_issues.length, 'sub-issue')}` : ''}.`;
       if (r.skipped.length) note += ` Skipped: ${r.skipped.join('; ')}.`;
     } catch (e) {
       error = (e as { message?: string }).message ?? String(e);

@@ -7,6 +7,7 @@
   import type { Cycle, Issue, Label } from '../lib/bindings';
   import { listCommands, sectionOf, shortcutFor, type Command, type CommandPage, type Ctx } from '../lib/commands';
   import { rank } from '../lib/commands/match';
+  import { fail } from './undoState.svelte';
   import { replay } from '../lib/motion.svelte';
   import { selection } from '../lib/selection.svelte';
   import { issues, projects, statuses, views } from '../lib/stores.svelte';
@@ -217,7 +218,11 @@
         id: `page:${it.id}`, label: it.label, keywords: it.keywords, group: top.title, icon: it.icon, status: it.status, entity: it.entity,
         checked: typeof it.checked === 'function' ? it.checked() : it.checked,
         run: async () => {
-          await it.run();
+          try {
+            await it.run();
+          } catch (e) {
+            return fail(e);
+          }
           if (top.page.multi) {
             const again = (await Promise.resolve(top.cmd.page!(ctx()))) as Page;
             stack[stack.length - 1] = { ...top, page: { ...again, items: await again.items } };
@@ -284,7 +289,11 @@
     }
     // A command that opens a page keeps the menu; a plain command closes it first so focus returns to the screen.
     if (!isPage && !(row.more)) close();
-    await row.run();
+    try {
+      await row.run();
+    } catch (e) {
+      fail(e);
+    }
   }
 
   const back = () => (stack.length ? (stack.pop(), (query = '')) : close());

@@ -85,7 +85,7 @@
   {#if decisions.error}
     <p role="alert" class="error">{decisions.error}</p>
   {:else if decisions.loaded && shown.length === 0}
-    <EmptyState title={tab === 'open' ? 'Nothing waits for you' : 'No answered decisions yet'} hint="A decision is a question with options that an agent or you raise with `taskapp decision create`. Answer it here with one click." />
+    <EmptyState title={tab === 'open' ? 'Nothing waits for you' : 'No answered decisions yet'} hint="A decision is a question with options that an agent or you raise. Answer it here with one click." />
   {/if}
   {#if error}<p role="alert" class="error">{error}</p>{/if}
 

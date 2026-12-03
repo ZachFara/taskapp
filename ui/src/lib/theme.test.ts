@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { initTheme, setSkin, setTheme, theme } from './theme.svelte';
+import { cycleTheme, initTheme, setSkin, setTheme, theme } from './theme.svelte';
 
 const root = () => document.documentElement;
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -54,4 +54,17 @@ describe('theme store', () => {
     await flush();
     expect(root().dataset.skin).toBe('jira');
   });
+});
+
+describe('cycleTheme', () => {
+  it.each([[true, 'dark', 'light'], [true, 'system', 'light'], [false, 'light', 'dark'], [false, 'system', 'dark']])(
+    'with a dark OS = %s, %s goes to %s: never to a mode that looks the same',
+    (osDark, from, to) => {
+      vi.stubGlobal('matchMedia', () => ({ matches: osDark }));
+      setTheme(from as never);
+      cycleTheme();
+      expect(theme.mode).toBe(to);
+      vi.unstubAllGlobals();
+    },
+  );
 });
