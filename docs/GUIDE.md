@@ -61,7 +61,7 @@ The same screen has a second choice, "Restore from an export": see [Restore](#re
   resize it (mouse only).
 - **Tabs.** mod+t opens a new tab on the current page; mod+click a link (sidebar item, issue key) or middle-click a
   link or an issue row opens it in a background tab (mod+click on a row still selects it). mod+w closes the tab (the
-  last tab never closes, and mod+w never closes the window); ctrl+tab / ctrl+shift+tab and mod+shift+] / mod+shift+[
+  last tab closes the window); ctrl+tab / ctrl+shift+tab and mod+shift+] / mod+shift+[
   cycle; mod+1 to mod+8 pick a tab, mod+9 the last. The tab bar shows over the page only with two or more tabs; a
   middle click on a tab closes it. Open tabs are kept on this device and come back when the app restarts.
 - **Pages.** Pinned (also the home page `/`), My issues (every issue that is not Done or Canceled, grouped by
@@ -782,7 +782,7 @@ restoring the backup it wrote (`taskapp backup restore`).
 - **Sync now**: the command menu has "Sync now" (runs every sync step in the app). From the terminal,
   `taskapp sync now [--helper PATH]` runs the Reminders import and the Google Calendar update once against the
   database, because the CLI cannot reach the running app. The helper defaults to
-  `/Applications/taskapp.app/Contents/MacOS/reminders-helper`. Both steps do nothing when their setting is off.
+  `/Applications/Cairn.app/Contents/MacOS/reminders-helper`. Both steps do nothing when their setting is off.
 
 ## Settings
 
@@ -910,10 +910,11 @@ registry, or when a row names an unknown command. Rows whose first cell is not a
 | `nav.goals` | Go to Goals | `g k` | Go to Goals (when it is switched on in Settings). |
 | `nav.views` | Go to Views | `g v` | Go to Views. |
 | `nav.timeline` | Go to Timeline | `g t` | Go to the all-projects timeline. |
+| `nav.settings.open` | Open Settings | `mod+,` | Open Settings from anywhere. |
 | `nav.settings` | Go to Settings | `g s` | Go to Settings. |
 | `nav.design` | Go to Design gallery | `g d` | Go to the design gallery (a developer page). |
 | `tab.new` | New tab | `mod+t` | Open a tab on the current page and switch to it. |
-| `tab.close` | Close tab | `mod+w` | Close the tab; the last tab stays open, and the window never closes from it. |
+| `tab.close` | Close tab | `mod+w` | Close the tab; with one tab it closes the window. |
 | `tab.next` | Next tab | `mod+tab` or `mod+}` | Next tab, wrapping (ctrl+tab, mod+shift+]). |
 | `tab.previous` | Previous tab | `mod+shift+tab` or `mod+{` | Previous tab, wrapping (ctrl+shift+tab, mod+shift+[). |
 | `tab.go1` | Go to tab 1 | `mod+1` | Switch to tab 1. |
@@ -993,6 +994,7 @@ registry, or when a row names an unknown command. Rows whose first cell is not a
 
 | Command id | Name | Keys | What it does |
 |---|---|---|---|
+| `view.find` | Find | `mod+f` | Focus the view's filter box; on other pages open the issue search. |
 | `view.quickFilter` | Show or hide quick filter | `shift+f` | Temporary filters that are not saved with the view. |
 | `view.saveToView` | Save to view | none | Saves the temporary sort and quick filter into the view. |
 | `view.resetToSaved` | Reset to saved | none | Drops the temporary sort and quick filter. |

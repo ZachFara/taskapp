@@ -227,4 +227,6 @@
   .edge.side { right: 0; }
   .edge.panel-edge { left: calc(var(--s-2) * -1); }
   .brand { overflow: hidden; }
+  /* The frame is chrome, not content: no selecting its text. Page content stays selectable. */
+  .brand, .topbar, .sidebar, .legend { user-select: none; -webkit-user-select: none; }
 </style>

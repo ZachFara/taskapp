@@ -27,6 +27,8 @@
   import { follow, openInTab, startRoute, tabs } from '../lib/tabs.svelte';
   import TabBar from '../components/TabBar.svelte';
   import { dismiss, onWrote, say } from '../components/undoState.svelte';
+  import { watchDockBadge } from '../lib/dockBadge.svelte';
+  import { setWindowTitle } from '../lib/windowChrome';
 
   let path = $state(startRoute(location.pathname));
   if (path !== location.pathname) history.replaceState(null, '', path);
@@ -89,7 +91,7 @@
     if (f !== null && untrack(() => selectedIssueId.value) !== null) selectedIssueId.value = f;
   });
 
-  const LABELS: Record<string, string> = { my: 'My issues', inbox: 'Inbox', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals' , waiting: 'Waiting for' };
+  const LABELS: Record<string, string> = { my: 'My issues', inbox: 'Inbox', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals' , waiting: 'Waiting for', tickler: 'Tickler', plan: 'Today plan', next: 'Next actions', archive: 'Archive', focus: 'Focus', pinned: 'Pinned', timeline: 'Timeline' };
   // A parent part that has a page of its own links to it (Projects, Views, Events, Cycles, Settings).
   const PAGES: Record<string, string> = { view: '/views', views: '/views', project: '/projects', projects: '/projects', event: '/events', events: '/events', cycles: '/cycles', settings: '/settings' };
   const crumbOf = (route: string) => {
@@ -100,6 +102,7 @@
     if (a === 'project') return [parent('Projects'), { label: projects.find((p) => p.slug === b)?.name ?? b }];
     if (a === 'issue') return [{ label: 'Issues' }, { label: b }];
     if (a === 'event') return [parent('Events')]; // the page heading names it
+    if (a === 'focus') return [{ label: 'Focus' }, { label: b }]; // the key stays as written
     const top = LABELS[a] ?? a;
     return b ? [parent(top), { label: b[0].toUpperCase() + b.slice(1).replace(/-/g, ' ') }] : [{ label: top }];
   };
@@ -111,6 +114,9 @@
     return issue ? `${issue.key} ${issue.title}` : name;
   };
 
+  // The window says where you are: "Inbox · Cairn".
+  $effect(() => setWindowTitle(`${tabTitle(path)} · Cairn`));
+
   onMount(() => {
     initTheme(api);
     // A backend without workspace_status (mock before it lands) counts as set up, so the app stays usable.
@@ -121,6 +127,7 @@
   });
 
   $effect(() => (setup === 'done' ? attachKeys(() => ctx) : undefined));
+  $effect(() => (setup === 'done' ? watchDockBadge() : undefined));
 
   async function openQuickAdd(extra: IssueDefaults | null = null) {
     let fromView: IssueDefaults | null = null;
