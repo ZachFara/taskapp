@@ -53,20 +53,21 @@ describe('tabs in the window', () => {
     expect(location.pathname).toBe('/views');
   });
 
-  it('⌘T, ⌃Tab and ⌘W open, switch and close tabs; the last tab stays', async () => {
+  it('⌘T, ⌘⇧] and ⌘W open, switch and close tabs; ⌘W on the last tab closes the window, not the tab', async () => {
     press('t', { metaKey: true });
     await settle();
     expect(tabs).toEqual({ routes: ['/views', '/views'], active: 1 });
     document.querySelector<HTMLAnchorElement>('aside.sidebar a[href="/today"]')!.click();
     await settle();
     expect(tabs.routes).toEqual(['/views', '/today']);
-    press('Tab', { ctrlKey: true });
+    press('}', { metaKey: true, shiftKey: true });
     await settle();
     expect(location.pathname).toBe('/views');
     press('w', { metaKey: true });
     await settle();
     expect(location.pathname).toBe('/today');
     expect(document.querySelector('[aria-label="Open tabs"]')).toBeNull();
+    // With one tab ⌘W closes the window (a no-op outside the Mac app); the tab itself stays.
     press('w', { metaKey: true });
     await settle();
     expect(tabs.routes).toEqual(['/today']);

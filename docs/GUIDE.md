@@ -63,8 +63,8 @@ The same screen has a second choice, "Restore from an export": see [Restore](#re
   resize it (mouse only).
 - **Tabs.** mod+t opens a new tab on the current page; mod+click a link (sidebar item, issue key) or middle-click a
   link or an issue row opens it in a background tab (mod+click on a row still selects it). mod+w closes the tab (the
-  last tab closes the window); ctrl+tab / ctrl+shift+tab and mod+shift+] / mod+shift+[
-  cycle; mod+1 to mod+8 pick a tab, mod+9 the last. The tab bar shows over the page only with two or more tabs; a
+  last tab closes the window); mod+shift+] / mod+shift+[
+  cycle (not mod+tab: macOS keeps it for the app switcher); mod+1 to mod+8 pick a tab, mod+9 the last. The tab bar shows over the page only with two or more tabs; a
   middle click on a tab closes it. Open tabs are kept on this device and come back when the app restarts.
 - **Pages.** Today (the page the app opens on; Settings > General > Launch page picks another for this device), Pinned,
   Views (saved views and view templates), Projects, a project page, Cycles, the all-projects timeline, Settings, and a
@@ -931,8 +931,8 @@ registry, or when a row names an unknown command. Rows whose first cell is not a
 | `nav.design` | Go to Design gallery | `g d` | Go to the design gallery (a developer page). |
 | `tab.new` | New tab | `mod+t` | Open a tab on the current page and switch to it. |
 | `tab.close` | Close tab | `mod+w` | Close the tab; with one tab it closes the window. |
-| `tab.next` | Next tab | `mod+tab` or `mod+}` | Next tab, wrapping (ctrl+tab, mod+shift+]). |
-| `tab.previous` | Previous tab | `mod+shift+tab` or `mod+{` | Previous tab, wrapping (ctrl+shift+tab, mod+shift+[). |
+| `tab.next` | Next tab | `mod+}` | Next tab, wrapping (mod+shift+]). |
+| `tab.previous` | Previous tab | `mod+{` | Previous tab, wrapping (mod+shift+[). |
 | `tab.go1` | Go to tab 1 | `mod+1` | Switch to tab 1. |
 | `tab.go2` | Go to tab 2 | `mod+2` | Switch to tab 2. |
 | `tab.go3` | Go to tab 3 | `mod+3` | Switch to tab 3. |
