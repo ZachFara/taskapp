@@ -5,7 +5,7 @@
   import Button from '../../ui/Button.svelte';
   import Select from '../../ui/Select.svelte';
   import TextInput from '../../ui/TextInput.svelte';
-  import { SKINS, setSkin, setTheme, theme } from '../../lib/theme.svelte';
+  import { SKINS, setSkin, setTheme, theme, type ThemeMode } from '../../lib/theme.svelte';
   import { interfaceSize, setInterfaceSize, SIZES } from '../../lib/interfaceSize.svelte';
   import { motion, setSpeed, type Speed } from '../../lib/motion.svelte';
   import { linkPrompt, setLinkPrompt } from '../../lib/linkPrompt.svelte';
@@ -44,7 +44,6 @@
   let name = $state('');
   let key = $state('');
   let zone = $state(systemZone);
-  let themeChoice = $state<string>(theme.mode);
   let week = $state('sunday');
   let error = $state('');
   let saved = $state(false);
@@ -83,11 +82,9 @@
       await api.settings.set('issue_prefix', key);
       await api.settings.set('timezone', zone);
       await api.settings.set('week_start', week);
-      await api.settings.set('theme', themeChoice);
       await api.settings.set('estimation', estimation);
       await api.settings.set('point_scale', scale);
       await api.settings.set('sidebar_sparklines', sparklines);
-      setTheme(themeChoice as 'light' | 'dark' | 'system', false);
       saved = true;
     } catch (e) {
       error = (e as { message?: string }).message ?? String(e);
@@ -119,7 +116,7 @@
     </div>
     <div class="st-field">
       <span>Theme</span>
-      <Select label="Theme" items={themeItems} bind:value={themeChoice} />
+      <Select label="Theme" items={themeItems} bind:value={() => theme.mode, (v) => setTheme(v as ThemeMode)} />
     </div>
     <div class="st-field">
       <span>Interface size</span>
