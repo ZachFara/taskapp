@@ -16,3 +16,10 @@ export function zoomAnchor(el: () => HTMLElement | null | undefined) {
     },
   };
 }
+
+/** The pointer's x inside `el` in the element's own CSS px, at any interface zoom (rects and pointer coordinates
+ *  disagree under legacy zoom, so the rect goes through the anchor first). */
+export function localX(e: PointerEvent, el: Element): number {
+  const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1;
+  return (e.clientX - zoomAnchor(() => el as HTMLElement).getBoundingClientRect().x) / z;
+}

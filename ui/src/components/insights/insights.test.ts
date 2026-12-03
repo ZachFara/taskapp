@@ -106,6 +106,15 @@ describe('InsightsPanel', () => {
     expect(head).toContain('50% Done');
     expect(document.querySelector('svg[role=img]')).not.toBeNull();
   });
+  it('says the issues have no points, not that no progress appeared, and offers Issues', async () => {
+    insightsApi.setSource({ progress: async () => ({ ...series, days: series.days.map((d) => ({ ...d, scope: 0, started: 0, completed: 0 })) }), velocity: async () => [] });
+    await open();
+    expect(document.querySelector('.none')!.textContent).toContain('no points yet');
+    expect(document.querySelector('[data-headline]')).toBeNull();
+    [...document.querySelectorAll('.none button')].find((b) => b.textContent?.includes('Show issues'))!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flush();
+    expect((await loadConfig('view', 1, ['points', 'count'])).measure).toBe('count');
+  });
   it('asks for the entity as the scope and the chosen measure', async () => {
     await open(7, 'cycle');
     expect(asked[0].slice(0, 2)).toEqual([{ Cycle: 7 }, 'points']);

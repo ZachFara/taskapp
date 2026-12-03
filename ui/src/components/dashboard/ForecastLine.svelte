@@ -28,7 +28,7 @@
 {:else if f.open === 0}
   <p class="line">Nothing is open.</p>
 {:else if f.p50 && f.p85}
-  <p class="line">At the current pace: likely by {humanDate(f.p50)}, 85% by {humanDate(f.p85)}.</p>
+  <p class="line">At the current pace: likely by {humanDate(f.p50)}, 85% by {humanDate(f.p85)}. Someday issues are left out.</p>
 {:else}
   <p class="line">Not enough history to forecast: {f.completions} finished in the last {plural(f.window_days, 'day')}, 10 are needed.</p>
 {/if}

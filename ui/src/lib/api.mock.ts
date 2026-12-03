@@ -238,7 +238,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
 
   const projectStatusOf = (p: Project) => projectStatuses.find((x) => x.id === p.status_id);
   const progressOf = (id: number): [number, number] => {
-    const rows = s.issues.filter((i) => i.project_id === id && !i.archived_at);
+    const rows = s.issues.filter((i) => i.project_id === id && !i.archived_at && category(i) !== 'Canceled');
     return [rows.filter((i) => category(i) === 'Completed').length, rows.length];
   };
   // What a project view can filter and sort by (core: views::project_col).
@@ -1289,7 +1289,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         const started = [...cycles].sort((a, b) => a.number - b.number).filter((c) => c.start_date <= now);
         const spans = cycles.length
           ? started.slice(Math.max(0, started.length - periods)).map((c) => ({ start: c.start_date, end: c.end_date, label: c.name ?? `Cycle ${c.number}` }))
-          : insights.weekSpans(now, periods);
+          : insights.weekSpans(now, periods, settings.get('week_start') === 'monday', tls);
         return insights.velocity(tls, spans);
       },
     },
