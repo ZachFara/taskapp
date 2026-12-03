@@ -11,14 +11,13 @@ mod list;
 mod look;
 mod metrics;
 mod plan;
-mod references;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use serde_json::{Value, json};
-use taskapp_core::{Db, Error, Result, backup, history};
+use taskapp_core::{Db, Error, Result, backup, history, references};
 
 #[derive(Parser)]
 #[command(
@@ -869,11 +868,11 @@ async fn run(cli: Cli) -> Result<()> {
             return Ok(());
         }
         Cmd::Api(ApiCmd::List) => {
-            print_value(&api::names(), cli.json);
+            print_value(&taskapp_core::api::names(), cli.json);
             return Ok(());
         }
         Cmd::Api(ApiCmd::Describe { name }) => {
-            print_value(&api::describe(name)?, cli.json);
+            print_value(&taskapp_core::api::describe(name)?, cli.json);
             return Ok(());
         }
         _ => {}
