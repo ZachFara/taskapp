@@ -16,7 +16,9 @@ export const refreshSync = () => api.sync.status().then((s) => void (sync.status
 export async function syncNow(): Promise<SyncStatus> {
   sync.running = true;
   try {
-    return (sync.status = await api.sync.now());
+    const s = await api.sync.now();
+    sync.status = s;
+    return s;
   } finally {
     sync.running = false;
   }
@@ -43,7 +45,7 @@ const OK: Record<Service, string> = {
 const OFF: Record<Service, string> = {
   gcal: 'Not connected. Connect it to get due-date alerts on your phone.',
   reminders: 'Not set up. Turn it on only if you capture in Reminders.',
-  export: 'Off. Export writes your issues as Markdown files, and can push them to Git.',
+  export: 'Not set up. Writes your issues as Markdown files, and can push them to Git.',
   backup: 'No backup yet. One is made when the app starts.',
 };
 
@@ -60,7 +62,7 @@ function row(service: Service, state: SyncState | undefined, featureOn: boolean,
     return { ...base, tone: 'off', when: 'Off', text: 'Switched off in Settings > Features.', actions: ['settings'], settings: 'features' };
   }
   if (!state || state === 'Off') return { ...base, tone: 'off', when: 'Off', text: OFF[service], actions: ['settings'] };
-  if (state.Ok) return { ...base, tone: 'ok', at: state.Ok.at, when: clock(state.Ok.at, now), text: OK[service], actions: ['sync', 'settings'] };
+  if (state.Ok) return { ...base, tone: 'ok', at: state.Ok.at, when: clock(state.Ok.at, now), text: OK[service], actions: service === 'gcal' || service === 'reminders' ? ['sync', 'settings'] : ['settings'] };
   const { at, message } = state.Error!;
   if (service === 'reminders' && noAccess(message)) {
     return {
