@@ -164,6 +164,18 @@ describe('keys and overlays', () => {
     expect(q('[role=dialog]')!.textContent).toContain('New issue');
   });
 
+  it('cmd_k_inside_quick_add_keeps_the_draft', async () => {
+    await open('/my');
+    press('c');
+    await settle();
+    const field = q<HTMLInputElement>('input[data-quickadd]')!;
+    field.value = 'call mom';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    press('k', { metaKey: true }, field);
+    await settle();
+    expect(q<HTMLInputElement>('input[data-quickadd]')?.value).toBe('call mom');
+  });
+
   it('the_toast_clears_when_the_page_changes', async () => {
     await open('/my');
     say({ label: 'Updated issue', tone: 'success', action: { run: 'undo', text: 'Undo' } });

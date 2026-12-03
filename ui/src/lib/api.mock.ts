@@ -480,7 +480,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     ...((settings.get('issue_fields') as { field: string; on: boolean }[] | undefined) ?? []).filter((f) => !f.on).map((f) => f.field),
     ...(['none', 'time'].includes(String(settings.get('estimation'))) ? ['points'] : []),
   ];
-  const parse = (input: string) => parseQuickadd(input, today(), tz, fieldsOff());
+  const parse = (input: string) => parseQuickadd(input, today(), tz, fieldsOff(), labels.map((l) => l.name));
   // Ports of schedule.rs: a bar is start..due, or one end derived from the estimate (1 day = 480 minutes, at least 1).
   const barFor = (i: Issue): Bar | null => {
     const due = dueDay(i);
@@ -738,7 +738,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
       parseQuickadd: async (input) => parse(input),
       createFromQuickadd: async (input) => {
         const m = /^\s*\/([^\s/]+)(?=\s|$)\s*([\s\S]*)$/.exec(input);
-        // Unknown project or label: its token goes back into the title, nothing is created.
+        // Unknown project: its token goes back into the title, nothing is created.
         const p = parse(m ? m[2] : input);
         const project = p.project_slug === null ? undefined : s.projects.find((x) => x.slug === p.project_slug);
         const ids: number[] = [];
@@ -747,7 +747,6 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         for (const name of p.label_names) {
           const l = labels.find((x) => x.name.toLowerCase() === name.toLowerCase());
           if (l) ids.push(l.id);
-          else title += ` #${name}`;
         }
         const overrides: NewIssue = {
           title, priority: p.priority, project_id: project?.id, label_ids: ids.length ? ids : undefined,
