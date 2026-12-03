@@ -145,7 +145,7 @@
 {:else}
   <div class="page">
     <PageHeader title={crumb} icon={project.icon ?? 'icon:project'} color={project.color}>
-      {#snippet iconEdit()}<IconColorPicker label={`Icon and colour of ${project!.name}`} value={{ icon: project!.icon, color: project!.color }} onchange={changeLook} bind:open={iconOpen} />{/snippet}
+      {#snippet iconEdit()}<IconColorPicker label={`Icon and colour of ${project!.name}`} value={{ icon: project!.icon ?? 'icon:project', color: project!.color }} onchange={changeLook} bind:open={iconOpen} />{/snippet}
       {#snippet actions()}
         {#if docHref}
           <Button icon="link" tooltip={{ label: 'Open the project doc' }} onclick={() => openExternal(docHref)}><span data-testid="open-obsidian">Open doc</span></Button>

@@ -124,9 +124,9 @@
 {/snippet}
 
 <style>
-  .hero { position: relative; display: flex; gap: var(--s-8); align-items: flex-start; justify-content: space-between; padding: var(--s-7); border-bottom: 1px solid var(--border); background: var(--band-1); overflow: hidden; }
+  .hero { position: relative; display: flex; flex-wrap: wrap; gap: var(--s-8); align-items: flex-start; justify-content: space-between; padding: var(--s-7); border-bottom: 1px solid var(--border); background: var(--band-1); overflow: hidden; }
   .art { position: absolute; right: var(--s-7); top: calc(var(--s-8) * -1); color: var(--band-3); opacity: 0.7; pointer-events: none; }
-  .main { position: relative; display: grid; gap: var(--s-5); min-width: 0; flex: 1; }
+  .main { position: relative; display: grid; gap: var(--s-5); min-width: 0; flex: 1 1 14em; }
   .title { display: flex; align-items: center; gap: var(--s-5); }
   h2 { font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.03em; line-height: var(--lh-tight); }
   .desc { font-size: var(--fs-lg); line-height: var(--lh-body); cursor: text; }
