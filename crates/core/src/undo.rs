@@ -82,18 +82,23 @@ async fn status(db: &Db, who: Option<ChangeSource>) -> Result<UndoStatus> {
     })
 }
 
-/// The people who write: the app's owner, the CLI and agents. System rows (settings, sync) belong to whoever's step
-/// they sit in, so a step is `who`'s when none of its rows came from another person.
-const PEOPLE: &[ChangeSource] = &[ChangeSource::Ui, ChangeSource::Cli, ChangeSource::Agent];
+/// Who else writes, seen from `who`: the owner (the app) and AI (the CLI and agents, one side). System rows
+/// (settings, sync) belong to whoever's step they sit in, so a step is `who`'s when none of its rows came from the other side.
+fn others_of(who: ChangeSource) -> &'static [ChangeSource] {
+    if matches!(who, ChangeSource::Cli | ChangeSource::Agent) {
+        &[ChangeSource::Ui]
+    } else {
+        &[ChangeSource::Cli, ChangeSource::Agent]
+    }
+}
 
-/// SQL that keeps only `who`'s steps (row alias `c`); empty for everyone's.
+/// SQL that keeps only `who`'s side's steps (row alias `c`); empty for everyone's.
 fn own_filter(who: Option<ChangeSource>) -> Result<String> {
     let Some(who) = who else {
         return Ok(String::new());
     };
-    let others = PEOPLE
+    let others = others_of(who)
         .iter()
-        .filter(|p| **p != who)
         .map(|p| serde_json::to_string(p).map(|s| format!("'{s}'")))
         .collect::<std::result::Result<Vec<_>, _>>()
         .map_err(|e| Error::Invalid(e.to_string()))?

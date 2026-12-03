@@ -233,13 +233,13 @@ const TOOLS: &[Row] = &[
     ),
     (
         "undo",
-        "Undo the newest step (one tool call, however many issues it touched). Refuses when something changed since.",
+        "Undo the newest AI step (one tool call or CLI command, however many issues it touched); the owner's own steps in the app are never undone here. Refuses when something changed since.",
         &[],
     ),
-    ("redo", "Redo the step most recently undone.", &[]),
+    ("redo", "Redo the AI step most recently undone.", &[]),
     (
         "undo_status",
-        "Labels of the steps undo and redo would act on, or null.",
+        "Labels of the AI steps undo and redo would act on, or null.",
         &[],
     ),
     (
@@ -457,9 +457,15 @@ impl Server {
 
     async fn route(&self, name: &str, args: &Value) -> Res<Value> {
         match name {
-            "undo" => ok(&undo::undo(&self.db).await.map_err(|e| ce(&e))?),
-            "redo" => ok(&undo::redo(&self.db).await.map_err(|e| ce(&e))?),
-            "undo_status" => ok(&undo::undo_status(&self.db).await.map_err(|e| ce(&e))?),
+            "undo" => ok(&undo::undo_for(&self.db, ChangeSource::Agent)
+                .await
+                .map_err(|e| ce(&e))?),
+            "redo" => ok(&undo::redo_for(&self.db, ChangeSource::Agent)
+                .await
+                .map_err(|e| ce(&e))?),
+            "undo_status" => ok(&undo::undo_status_for(&self.db, ChangeSource::Agent)
+                .await
+                .map_err(|e| ce(&e))?),
             "list_project_statuses" => {
                 ok(&project_statuses::list(&self.db).await.map_err(|e| ce(&e))?)
             }

@@ -210,3 +210,45 @@ fn planning_tools_read_and_write() {
         r[19]
     );
 }
+
+#[test]
+fn undo_takes_back_the_ais_step_not_the_owners_newer_one() {
+    use taskapp_core::{ChangeSource, Db, IssuePatch, history, issues};
+    let d = tempfile::tempdir().expect("tempdir");
+    let db = d.path().join("t.db");
+    session(
+        &db,
+        &[
+            ("create_issue", json!({"title":"one"})),
+            (
+                "update_issue",
+                json!({"key":"ABC-1","patch":{"title":"AI renamed"}}),
+            ),
+        ],
+    );
+    let rt = tokio::runtime::Runtime::new().expect("runtime");
+    rt.block_on(async {
+        let db = Db::open(&db).await.expect("open");
+        let id = issues::get_by_key(&db, "ABC-1").await.expect("issue").id;
+        let patch = IssuePatch {
+            description: Some("owner notes".into()),
+            ..IssuePatch::default()
+        };
+        history::step(
+            "Owner edits",
+            issues::update(&db, id, patch, ChangeSource::Ui),
+        )
+        .await
+        .expect("owner step");
+    });
+    let r = session(
+        &db,
+        &[("undo", json!({})), ("get_issue", json!({"key":"ABC-1"}))],
+    );
+    let issue = &ok(&r, 1)["issue"];
+    assert_eq!(issue["title"], "one", "the AI's rename is undone");
+    assert_eq!(
+        issue["description"], "owner notes",
+        "the owner's edit stays"
+    );
+}

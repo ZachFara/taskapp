@@ -110,9 +110,9 @@ enum Cmd {
         #[command(subcommand)]
         cmd: Option<FeaturesCmd>,
     },
-    /// Undo the newest step, whatever made it (UI, agent or CLI).
+    /// Undo the newest AI step (CLI or agent); the owner's steps in the app are left alone.
     Undo,
-    /// Redo the step most recently undone.
+    /// Redo the AI step most recently undone.
     Redo,
     #[command(subcommand)]
     Backup(BackupCmd),

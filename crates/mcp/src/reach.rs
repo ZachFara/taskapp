@@ -54,7 +54,7 @@ pub fn guide() -> Value {
         "finding": "list_issues filters by project, status, not_status, open, priority and label; search_issues is full text; get_issue reads one issue with its comments.",
         "keys": "Issue keys use the workspace prefix (workspace_status shows it), such as MIT-123; another prefix is an error.",
         "priorities": "1 Urgent, 2 High, 3 Medium, 4 Low, 0 None.",
-        "undo": "Each tool call is one undoable step; undo reverses the newest.",
+        "undo": "Each tool call is one undoable step; undo reverses the newest AI step (yours, another agent's or the CLI's), never the owner's work in the app.",
         "everything_else": "api_list, api_describe and api_call reach every app operation, with ids.",
         "examples": [
             {"tool": "list_issues", "args": {"project": "Cairn", "label": "For AI", "open": true}},

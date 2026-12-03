@@ -174,3 +174,23 @@ async fn an_agents_name_is_recorded_per_step_and_named_in_the_report() -> R {
     assert_eq!(log.last().ok_or("no change")?.agent, None);
     Ok(())
 }
+
+#[tokio::test]
+async fn ai_undo_walks_back_cli_and_agent_steps_never_the_owners() -> R {
+    let db = Db::open_in_memory().await?;
+    let a = issues::create(&db, new("ABC a"), UI).await?;
+    let b = issues::create(&db, new("ABC b"), UI).await?;
+    rename(&db, CLI, "AI renames a", &a, "ABC a2").await?;
+    rename(&db, UI, "Rename b", &b, "ABC mine").await?;
+    let agent = ChangeSource::Agent;
+    assert_eq!(
+        undo::undo_status_for(&db, agent).await?.undo.as_deref(),
+        Some("AI renames a")
+    );
+    undo::undo_for(&db, agent).await?;
+    assert_eq!(title(&db, &a).await?, "ABC a");
+    assert_eq!(title(&db, &b).await?, "ABC mine", "the owner's step stays");
+    undo::redo_for(&db, CLI).await?;
+    assert_eq!(title(&db, &a).await?, "ABC a2");
+    Ok(())
+}

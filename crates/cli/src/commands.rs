@@ -30,11 +30,11 @@ pub async fn run(db: &Db, dir: &Path, cmd: Cmd) -> Result<Value> {
                 .map_err(|e| Error::Invalid(format!("arguments must be a JSON object: {e}")))?;
             taskapp_core::api::call(db, dir, SRC, &name, args).await
         }
-        Cmd::Undo => val(undo::undo(db).await?),
+        Cmd::Undo => val(undo::undo_for(db, SRC).await?),
         Cmd::Setup { name, key, tz } => {
             val(taskapp_core::workspace::setup(db, &name, &key, tz.as_deref()).await?)
         }
-        Cmd::Redo => val(undo::redo(db).await?),
+        Cmd::Redo => val(undo::redo_for(db, SRC).await?),
         Cmd::Template(cmd) => template(db, cmd).await,
         Cmd::Insights(cmd) => insights(db, cmd).await,
         Cmd::Event(cmd) => event(db, cmd).await,
