@@ -1,5 +1,6 @@
 <script lang="ts">
   import { uiZoom } from '../lib/zoom';
+  import { selection } from '../lib/selection.svelte';
   import RowDialogHost from './RowDialogHost.svelte';
   import ShutdownPanel from './ShutdownPanel.svelte';
   import type { Snippet } from 'svelte';
@@ -89,6 +90,8 @@
   });
 
   // The legend is read from the registry, so a rebound key or a new command shows up without touching this list.
+  // Row keys are advertised only while the page shows rows they can act on.
+  const rowKeys = ['move', 'select', 'open', 'status'];
   const legend: [string[], string][] = [
     [['move.down', 'move.up'], 'move'],
     [['select.toggle'], 'select'],
@@ -98,6 +101,7 @@
   ];
   const hints = $derived(
     legend
+      .filter(([, text]) => !rowKeys.includes(text) || selection.columns.some((c) => c.length))
       .map(([ids, text]) => ({ text, keys: ids.map((id) => shortcutFor(id)).filter((k): k is string => !!k) }))
       .filter((h) => h.keys.length),
   );

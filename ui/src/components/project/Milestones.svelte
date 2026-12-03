@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { api } from '../../lib/api';
   import type { Issue, Milestone, Status } from '../../lib/bindings';
   import Button from '../../ui/Button.svelte';
@@ -91,7 +92,7 @@
 {#snippet form()}
   <form onsubmit={save}>
     <TextInput label="Milestone name" bind:value={name} placeholder="Milestone name" />
-    <TextInput label="Milestone date" type="date" bind:value={date} />
+    <span style="display: contents" use:dateCommit={(v) => (date = v)}><TextInput label="Milestone date" type="date" value={date} /></span>
     <Button variant="primary" type="submit" tooltip={{ label: 'Save milestone' }}>Save</Button>
     <Button onclick={() => (editing = null)}>Cancel</Button>
   </form>

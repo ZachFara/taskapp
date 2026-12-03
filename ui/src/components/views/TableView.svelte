@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { onMount, tick, untrack } from 'svelte';
   import type { FieldRef, FixedField, Issue, IssuePatch, PropertyKind, SavedView, StatusCategory, Value } from '../../lib/bindings';
   import { selection } from '../../lib/selection.svelte';
@@ -510,7 +511,7 @@
                         {:else if col.kind === 'Select'}
                           <Select label={col.label} items={optionsOf(col.kind, col.ref)} bind:value={draft} />
                         {:else if col.kind === 'Date'}
-                          <TextInput label={col.label} type="date" bind:value={draft} invalid={error !== null} />
+                          <span style="display: contents" use:dateCommit={(v) => (draft = v)}><TextInput label={col.label} type="date" value={draft} invalid={error !== null} /></span>
                         {:else if col.kind === 'Number'}
                           <TextInput label={col.label} bind:value={draft} invalid={error !== null} />
                         {:else}

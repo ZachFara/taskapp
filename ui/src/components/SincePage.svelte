@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publishRows, rowState } from '../lib/selection.svelte';
   import { onMount } from 'svelte';
   import { navigate } from '../app/routes';
   import { api } from '../lib/api';
@@ -86,6 +87,20 @@
     return [s.agent, parts.filter(Boolean).join(', '), timeText(s.at, tz)].filter(Boolean).join(' · ');
   };
 
+  // The rows on screen, in the order of the groups below: each list stops at SHOWN until it is opened.
+  publishRows(() => {
+    const take = (id: string, list: Row[]) => (open[id] ? list : list.slice(0, SHOWN)).map((r) => r.issue.id);
+    return [
+      ...take('needs', needs.map((issue) => ({ issue, what: 'Filed' }))),
+      ...(report?.steps ?? []).flatMap((s) => {
+        const list = rowsOf(s);
+        if (s.created.length < BATCH) return take(`s${s.step ?? s.at}`, list);
+        const rest = list.filter((r) => !r.what.startsWith('Filed'));
+        return take(`s${s.step}`, rest);
+      }),
+    ];
+  });
+
   async function markSeen() {
     if (!report) return;
     await api.history.markSeen(report.until);
@@ -109,7 +124,7 @@
 
 {#snippet row(r: Row)}
   {@const st = statusOf(r.issue)}
-  <li>
+  <li data-key={r.issue.key} {...rowState(r.issue.id)}>
     <a href={`/issue/${r.issue.key}`} onclick={(e) => go(e, `/issue/${r.issue.key}`)}>
       <span class="glyph">{#if st}<StatusGlyph category={st.category} icon={st.icon} color={st.color} size={14} label={st.name} />{/if}</span>
       <span class="key">{r.issue.key}</span>
@@ -186,7 +201,7 @@
             </div>
             <div class="ticks"><span>{timeText(report.since, tz)}</span><span>now</span></div>
           </div>
-          <p class="note">Every row opens the issue. Revert undoes one batch, the same as ⌘Z right after it happened.</p>
+          <p class="note">Every row opens the issue. Revert takes one batch out; ⌘Z only walks back your own steps.</p>
         </aside>
       </div>
     {/if}

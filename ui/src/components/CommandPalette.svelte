@@ -155,6 +155,9 @@
     const items = page.load ? await page.load() : page.items instanceof Promise ? await page.items : undefined;
     if (stack[at]?.cmd.id !== c.id) return;
     stack[at] = { title: page.title, cmd: c, page: Array.isArray(items) ? { ...page, items } : page, loading: false };
+    // A page that marks the current value starts on it, not on the first row.
+    const now = Array.isArray(items) && !page.multi ? items.findIndex((i) => i.checked) : -1;
+    if (now > 0) active = now;
   }
 
   // A key on a page command (`s`, `d`) opens the menu straight at that page.
@@ -304,6 +307,8 @@
   }
 
   const back = () => (stack.length ? (stack.pop(), (query = '')) : close());
+  // A menu a key opened at its page (`s`) has no command list behind it: Esc closes it.
+  const escape = () => (startPage && stack.length === 1 ? close() : back());
 
   function onkeydown(e: KeyboardEvent) {
     const n = flat.length;
@@ -337,7 +342,7 @@
       aria-label="Command palette"
       aria-describedby={undefined}
       onOpenAutoFocus={(e) => { e.preventDefault(); inputEl?.focus(); }}
-      onEscapeKeydown={(e) => { e.preventDefault(); back(); }}
+      onEscapeKeydown={(e) => { e.preventDefault(); escape(); }}
     >
       <Dialog.Title class="cp-sr">Command menu</Dialog.Title>
       <div class="field">

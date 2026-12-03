@@ -203,6 +203,7 @@ describe('ProjectPage', () => {
       const el = t.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
       el.value = v;
       el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); // date fields commit on blur
       await tick();
     };
     const click = (label: string) =>

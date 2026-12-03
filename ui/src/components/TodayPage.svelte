@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { publishRows, rowState } from '../lib/selection.svelte';
+  import { dateCommit } from '../lib/dateCommit';
   import { onMount } from 'svelte';
   import { navigate } from '../app/routes';
   import { api } from '../lib/api';
@@ -8,7 +10,7 @@
   import { localDay } from '../lib/gantt';
   import { addDays, clock, minutesOf } from '../lib/plan';
   import { projects, selectedIssueId } from '../lib/stores.svelte';
-  import { AHEAD, daysLate, finding, statusNamed, todayLists } from '../lib/today';
+  import { AHEAD, daysLate, finding, isForAi, statusNamed, todayLists } from '../lib/today';
   import Button from '../ui/Button.svelte';
   import CommandButton from './CommandButton.svelte';
   import PageHeader from '../ui/PageHeader.svelte';
@@ -29,7 +31,7 @@
   let labels = $state<Label[]>([]);
   let nextIds = $state(new Set<number>());
   let blocks = $state<Event[]>([]);
-  let inbox = $state(0);
+  let inboxIssues = $state<Issue[]>([]);
   let loaded = $state(false);
   let picking = $state(false);
   let allAi = $state(false);
@@ -41,13 +43,13 @@
   async function load() {
     tz = await workspaceZone();
     today = localDay(new Date(), tz);
-    [issues, statuses, labels, nextIds, blocks, inbox] = await Promise.all([
+    [issues, statuses, labels, nextIds, blocks, inboxIssues] = await Promise.all([
       api.views.query(noView),
       api.statuses.list(),
       api.labels.list(),
       isOn('next_actions') ? api.next.list().then((n) => new Set(n.flatMap((r) => (r.issue ? [r.issue.id] : [])))) : new Set<number>(),
       isOn('time_blocking') ? api.events.list(today, addDays(today, 1)).then((l) => l.filter((e) => e.issue_ids.length > 0 && !e.all_day && e.starts_at.slice(0, 10) === today)) : [],
-      api.inbox.list().then((l) => l.length),
+      api.inbox.list(),
     ]);
     loaded = true;
   }
@@ -60,11 +62,18 @@
   const fail = (e: unknown) => say({ label: (e as { message?: string }).message ?? String(e), tone: 'error' });
 
   const lists = $derived(todayLists(issues, statuses, labels, nextIds, today, tz));
+  // Process Inbox leaves For AI items to AI, so the count does too.
+  const inbox = $derived.by(() => {
+    const ai = isForAi(labels);
+    return inboxIssues.filter((i) => !ai(i)).length;
+  });
   const said = $derived(finding(lists, today, tz));
   const statusOf = (i: Issue) => statuses.find((s) => s.id === i.status_id);
   const projectOf = (i: Issue) => projects.find((p) => p.id === i.project_id);
   const doneStatus = $derived(statusNamed(statuses, 'done', 'Completed'));
   const nextStatus = $derived(statuses.find((s) => s.name.toLowerCase() === 'next'));
+  // The rows on screen, top to bottom, for j/k/x/s and the command menu.
+  publishRows(() => [...lists.overdue, ...lists.coming, ...lists.next, ...(picking ? lists.backlog.slice(0, PICK_SHOWN) : []), ...lists.done, ...(allAi ? lists.ai : lists.ai.slice(0, AI_SHOWN))].map((i) => i.id));
   const decisions = $derived(isOn('decisions') ? openDecisions().length : null);
 
   // One bulk write per click, so each is one undo step like the same change from the command menu.
@@ -84,7 +93,7 @@
 {#snippet row(i: Issue, meta?: import('svelte').Snippet)}
   {@const st = statusOf(i)}
   {@const p = projectOf(i)}
-  <li class="row" data-key={i.key}>
+  <li class="row" data-key={i.key} {...rowState(i.id)}>
     {#if st}<StatusGlyph category={st.category} icon={st.icon} color={st.color} size={14} label={st.name} />{/if}
     <span class="key">{i.key}</span>
     <a class="t" href={`/issue/${i.key}`} title={i.title} onclick={(e) => open(e, i)}>{i.title}</a>
@@ -116,7 +125,7 @@
                   {#if doneStatus}<Button onclick={() => write(i, { status_id: doneStatus.id })}>Done</Button>{/if}
                   <Button onclick={() => due(i, addDays(today, 1))}>Tomorrow</Button>
                   <Button onclick={() => due(i, addDays(today, 7))}>Next week</Button>
-                  <span class="pick"><TextInput type="date" label={`Pick a due date for ${i.key}`} value={d} onchange={(v) => v && due(i, v)} /></span>
+                  <span class="pick" use:dateCommit={(v) => v && due(i, v)}><TextInput type="date" label={`Pick a due date for ${i.key}`} value={d} /></span>
                 </li>
               {/each}
             </ul>

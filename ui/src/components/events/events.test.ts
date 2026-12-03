@@ -41,6 +41,7 @@ async function type(label: string, value: string) {
   const el = field(label);
   el.value = value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); // date fields commit on blur
   await settle();
 }
 

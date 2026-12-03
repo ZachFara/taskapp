@@ -17,6 +17,11 @@ describe('since sentences', () => {
     expect(summary(r, new Set([1]))).toBe('AI filed 1 issue in 1 project and left 1 comment. 1 landed in your Inbox and needs a decision.');
   });
 
+  it('says nothing about projects when the filed issues have none', () => {
+    const r = report([step({ created: [1, 2] })], [issue(1, 1, null), issue(2, 1, null)]);
+    expect(summary(r, new Set())).toBe('AI filed 2 issues.');
+  });
+
   it('names the AI when every step gave the same name', () => {
     const one = report([step({ agent: 'Curia', created: [1, 2] }), step({ step: 2, agent: 'Curia', changed: [3] })], [issue(1, 1), issue(2, 1)]);
     expect(summary(one, new Set())).toBe('Curia filed 2 issues in 1 project and changed 1 issue.');

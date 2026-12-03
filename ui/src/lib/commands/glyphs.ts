@@ -8,10 +8,14 @@ const NAME: Record<string, string> = {
   backspace: '⌫', delete: 'Del', tab: 'Tab', ' ': 'Space', space: 'Space',
 };
 
+// The registry writes a shifted bracket as the character it types; the owner thinks of it as shift plus the bracket.
+const SHIFTED: Record<string, string> = { '}': ']', '{': '[' };
+
 /** `mod+shift+z` -> `⌘⇧Z`. Text that is already a glyph (`⌘K`, `Esc`, `↵`) passes through. */
 function cap(part: string, MOD: Record<string, string>) {
   const bits = part.length > 1 ? part.split(/\+(?=.)/) : [part];
-  const key = bits.pop()!;
+  let key = bits.pop()!;
+  if (SHIFTED[key]) (bits.push('shift'), (key = SHIFTED[key]));
   const k = NAME[key.toLowerCase()] ?? (key.length === 1 ? key.toUpperCase() : /^f\d+$/i.test(key) ? key.toUpperCase() : key);
   return bits.map((m) => MOD[m.toLowerCase()] ?? m).join('') + k;
 }

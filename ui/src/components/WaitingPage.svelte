@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publishRows, rowState } from '../lib/selection.svelte';
   import { onMount } from 'svelte';
   import { navigate } from '../app/routes';
   import { api } from '../lib/api';
@@ -24,6 +25,7 @@
   const due = $derived((rows ?? []).filter((i) => i.follow_up !== null && i.follow_up <= today));
   const later = $derived((rows ?? []).filter((i) => i.follow_up !== null && i.follow_up > today));
   const undated = $derived((rows ?? []).filter((i) => i.follow_up === null));
+  publishRows(() => [...due, ...later, ...undated].map((i) => i.id));
   const go = (e: MouseEvent, to: string) => (e.preventDefault(), navigate(to));
 </script>
 
@@ -33,7 +35,7 @@
       <h2>{title} <span class="count">{list.length}</span></h2>
       <ul>
         {#each list as i (i.id)}
-          <li data-key={i.key}>
+          <li data-key={i.key} {...rowState(i.id)}>
             <a class="key" href={`/issue/${i.key}`} onclick={(e) => go(e, `/issue/${i.key}`)}>{i.key}</a>
             <span class="title">{i.title}</span>
             {#if i.waiting_on}<span class="who">waiting on {i.waiting_on}</span>{/if}

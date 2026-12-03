@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { publishRows, selection } from '../lib/selection.svelte';
+  import { dateCommit } from '../lib/dateCommit';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { Comment, InboxChoice, Issue, IssuePatch, Project, Status } from '../lib/bindings';
@@ -44,6 +46,9 @@
   let title = $state('');
 
   const current = $derived(order[at] as Issue | undefined);
+  // The one issue on the card is the row the keys act on.
+  publishRows(() => (current ? [current.id] : []));
+  $effect(() => selection.focus(current?.id ?? null));
   const left = $derived(order.length - gone.size);
   const iso = (days: number) => {
     const d = new Date();
@@ -244,13 +249,13 @@
             <TextInput label="Waiting on" placeholder="Waiting on whom?" bind:value={note} />
             <Button type="submit" variant="primary" disabled={!note.trim()} title={note.trim() ? undefined : 'Say who it is delegated to first'}>Delegate</Button>
           {:else if mode === 'defer'}
-            <TextInput label="Hide until" type="date" bind:value={until} />
+            <span style="display: contents" use:dateCommit={(v) => (until = v)}><TextInput label="Hide until" type="date" value={until} /></span>
             <Button onclick={() => (until = iso(1))}>Tomorrow</Button>
             <Button onclick={() => (until = iso(7))}>Next week</Button>
             <Button onclick={() => (until = iso(30))}>Next month</Button>
             <Button type="submit" variant="primary" disabled={!until} title={until ? undefined : 'Pick a date first'}>Defer</Button>
           {:else if mode === 'schedule'}
-            <TextInput label="Due on" type="date" bind:value={until} />
+            <span style="display: contents" use:dateCommit={(v) => (until = v)}><TextInput label="Due on" type="date" value={until} /></span>
             <TextInput label="At (optional)" type="time" bind:value={time} />
             <Button type="submit" variant="primary" disabled={!until} title={until ? undefined : 'Pick a date first'}>Schedule</Button>
           {:else if mode === 'comment'}

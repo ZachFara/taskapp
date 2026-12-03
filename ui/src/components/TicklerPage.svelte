@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publishRows, rowState } from '../lib/selection.svelte';
   import { onMount } from 'svelte';
   import { navigate } from '../app/routes';
   import { api } from '../lib/api';
@@ -24,6 +25,7 @@
   // The list comes sorted by return day. "This week" is the next 7 days.
   const soon = $derived((rows ?? []).filter((i) => i.hidden_until! <= addDays(today, 7)));
   const later = $derived((rows ?? []).filter((i) => i.hidden_until! > addDays(today, 7)));
+  publishRows(() => [...soon, ...later].map((i) => i.id));
   const go = (e: MouseEvent, to: string) => (e.preventDefault(), navigate(to));
 </script>
 
@@ -33,7 +35,7 @@
       <h2>{title} <span class="count">{list.length}</span></h2>
       <ul>
         {#each list as i (i.id)}
-          <li data-key={i.key}>
+          <li data-key={i.key} {...rowState(i.id)}>
             <a class="key" href={`/issue/${i.key}`} onclick={(e) => go(e, `/issue/${i.key}`)}>{i.key}</a>
             <span class="title">{i.title}</span>
             <span class="when num">{comesBackText(i.hidden_until!)}</span>

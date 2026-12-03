@@ -42,7 +42,7 @@ export async function apply(ctx: Ctx, p: BulkPatch) {
   refreshView();
 }
 
-type Mark = Pick<PageItem, 'icon' | 'entity' | 'status'>;
+type Mark = Pick<PageItem, 'icon' | 'entity' | 'status' | 'checked'>;
 export type Row = [label: string, patch: BulkPatch, mark?: Mark];
 /**
  * A page whose items each apply one bulk patch. Rows given as a function are built after the choices have loaded and

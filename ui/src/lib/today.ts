@@ -9,7 +9,7 @@ export type TodayLists = { overdue: Issue[]; coming: Issue[]; next: Issue[]; ai:
 export const AHEAD = 14;
 
 /** "For AI" is the label the owner puts on work meant for agents; that work stays out of the owner's own lists. */
-const isForAi = (labels: Label[]) => {
+export const isForAi = (labels: Label[]) => {
   const id = labels.find((l) => l.name.toLowerCase() === 'for ai')?.id;
   return (i: Issue) => id !== undefined && i.label_ids.includes(id);
 };

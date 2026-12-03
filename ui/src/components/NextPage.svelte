@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publishRows, rowState } from '../lib/selection.svelte';
   import { onMount } from 'svelte';
   import { navigate } from '../app/routes';
   import { api } from '../lib/api';
@@ -26,6 +27,7 @@
     for (const e of ['rows:changed', 'history:wrote']) addEventListener(e, load);
     return () => ['rows:changed', 'history:wrote'].forEach((e) => removeEventListener(e, load));
   });
+  publishRows(() => [...followUps, ...(rows ?? []).flatMap((r) => (r.issue ? [r.issue] : []))].map((i) => i.id));
   const go = (e: MouseEvent, to: string) => (e.preventDefault(), navigate(to));
 </script>
 
@@ -42,7 +44,7 @@
         <h2>Follow-ups due</h2>
         <ul>
           {#each followUps as i (i.id)}
-            <li data-key={i.key}><a class="key" href={`/issue/${i.key}`} onclick={(e) => go(e, `/issue/${i.key}`)}>{i.key}</a> {i.title}{#if i.waiting_on} <span class="pick">waiting on {i.waiting_on}</span>{/if}</li>
+            <li data-key={i.key} {...rowState(i.id)}><a class="key" href={`/issue/${i.key}`} onclick={(e) => go(e, `/issue/${i.key}`)}>{i.key}</a> {i.title}{#if i.waiting_on} <span class="pick">waiting on {i.waiting_on}</span>{/if}</li>
           {/each}
         </ul>
       </section>
@@ -51,7 +53,7 @@
       <thead><tr><th scope="col">Project</th><th scope="col">Next action</th></tr></thead>
       <tbody>
         {#each rows as r (r.project.id)}
-          <tr data-slug={r.project.slug}>
+          <tr data-slug={r.project.slug} {...(r.issue ? { 'data-key': r.issue.key, ...rowState(r.issue.id) } : {})}>
             <td><a class="name" href={`/project/${r.project.slug}`} onclick={(e) => go(e, `/project/${r.project.slug}`)}>{r.project.name}</a></td>
             <td>
               {#if r.issue}

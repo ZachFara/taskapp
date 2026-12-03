@@ -136,8 +136,9 @@ export const unbind = (id: string, ...keys: string[]) => void unbound.set(id, ne
 /** A command's keys as bound (`shortcut` minus anything `unbind` took away). */
 export const keysOf = (c: Pick<Command, 'id' | 'shortcut'>) => [c.shortcut ?? []].flat().filter((k) => !unbound.get(c.id)?.has(k));
 
-/** What a key press can reach in `ctx`: in scope and `when` passing. */
-export const activeCommands = (ctx: Ctx) => listCommands(ctx, { all: true }).filter((c) => inScope(c, ctx) && (!c.when || c.when(ctx)));
+/** What a key press can reach in `ctx`: in scope and `when` passing, and issue actions only with an issue to act on. */
+export const activeCommands = (ctx: Ctx) =>
+  listCommands(ctx, { all: true }).filter((c) => inScope(c, ctx) && (!c.when || c.when(ctx)) && (sectionOf(c) !== 'Issue' || hasIssue(ctx)));
 
 const split = (k: string) => k.split(/\s+/);
 const startsWith = (long: string[], short: string[]) => short.every((x, i) => long[i] === x);

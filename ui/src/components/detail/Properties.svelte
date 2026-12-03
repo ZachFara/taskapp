@@ -214,7 +214,7 @@
     {#snippet value()}{issue.follow_up ?? ''}{#if issue.follow_up === null}{@render none()}{/if}{/snippet}
     {#snippet editor(close)}
       <div class="stack">
-        <TextInput type="date" label="Follow up on" value={issue.follow_up ?? ''} onchange={(v) => { close(); save({ follow_up: v || null }); }} />
+        <span style="display: contents" use:dateCommit={(v) => { close(); save({ follow_up: v || null }); }}><TextInput type="date" label="Follow up on" value={issue.follow_up ?? ''} /></span>
         {#if issue.follow_up !== null}<Button onclick={() => { close(); save({ follow_up: null }); }}>No follow-up day</Button>{/if}
       </div>
     {/snippet}
@@ -226,7 +226,7 @@
     {#snippet value()}{comesBackText(issue.hidden_until!)}{/snippet}
     {#snippet editor(close)}
       <div class="stack">
-        <TextInput type="date" label="Comes back on" value={issue.hidden_until ?? ''} onchange={(v) => { if (v) { close(); save({ hidden_until: v }); } }} />
+        <span style="display: contents" use:dateCommit={(v) => { if (v) { close(); save({ hidden_until: v }); } }}><TextInput type="date" label="Comes back on" value={issue.hidden_until ?? ''} /></span>
         <Button onclick={() => { close(); save({ hidden_until: null }); }}>Clear</Button>
       </div>
     {/snippet}
