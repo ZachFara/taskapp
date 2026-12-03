@@ -10,7 +10,7 @@ export type Row = { service: Service; name: string; tone: Tone; when: string; at
 /** The one copy of the sync status: the footer, the panel, Sync now and the Settings pages all read it. */
 export const sync = $state<{ status: SyncStatus | null; running: boolean }>({ status: null, running: false });
 
-export const refreshSync = () => api.sync.status().then((s) => void (sync.status = s), () => {});
+export const refreshSync = () => api.sync.status().then((s) => { sync.status = s; }, () => {});
 
 /** Runs every sync now; the footer says Syncing… meanwhile. */
 export async function syncNow(): Promise<SyncStatus> {
