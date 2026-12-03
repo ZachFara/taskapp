@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cssPoint } from '../../lib/zoom';
   import { Calendar, DayGrid, Interaction, TimeGrid } from '@event-calendar/core';
   import '@event-calendar/core/index.css';
   import { onMount, untrack } from 'svelte';
@@ -244,7 +245,7 @@
   async function onDrop(e: DragEvent) {
     e.preventDefault();
     const issueId = Number(e.dataTransfer?.getData('text/plain'));
-    const hit = calendar?.dateFromPoint(e.clientX, e.clientY);
+    const hit = calendar?.dateFromPoint(cssPoint(e.clientX), cssPoint(e.clientY));
     if (!issueId || !hit) return;
     try {
       if (hit.allDay) {

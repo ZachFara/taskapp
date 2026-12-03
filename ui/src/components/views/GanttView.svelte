@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cssDelta, cssPoint } from '../../lib/zoom';
   import FieldValue from '../display/FieldValue.svelte';
   import { emptyCtx, loadCtx, type Ctx } from '../display/types';
   import { untrack } from 'svelte';
@@ -155,7 +156,7 @@
     drag = { id: r.id, mode, x0: e.clientX, dx: 0 };
   }
   function move(e: MouseEvent) {
-    if (drag) drag.dx = e.clientX - drag.x0;
+    if (drag) drag.dx = cssDelta(e.clientX - drag.x0);
   }
   const up = () => (drag ? guarded(commit) : undefined);
   async function commit() {
@@ -187,7 +188,7 @@
   async function drop(e: DragEvent) {
     e.preventDefault();
     if (dragIssue === null) return;
-    const x = e.clientX - (canvas?.getBoundingClientRect().left ?? 0);
+    const x = cssPoint(e.clientX) - (canvas?.getBoundingClientRect().left ?? 0);
     const id = dragIssue;
     dragIssue = null;
     await guarded(() => api.issues.update(id, { start_date: addDays(span.start, Math.floor(x / dw)) }));
@@ -419,6 +420,7 @@
   .arrows :global(marker path) { fill: currentColor; stroke: none; }
 
   /* A bar is its status colour (--bc) as a tint with a stronger edge; the title sits inside or just right of it. */
+  .line { user-select: none; }
   .bar { --bc: var(--accent); position: absolute; top: var(--s-2); z-index: 2; height: calc(var(--row-h-compact) - 2 * var(--s-2) - 1px); box-sizing: border-box; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bc) 30%, var(--sheet)); border: 1px solid color-mix(in srgb, var(--bc) 75%, transparent); border-left-width: var(--s-2); color: var(--ink); cursor: grab; display: flex; align-items: center; transition: filter var(--dur-1) var(--ease); }
   .bar:hover { filter: brightness(1.15); }
   .bar.dragging { cursor: grabbing; outline: 2px solid var(--focus); }

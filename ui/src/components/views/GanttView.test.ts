@@ -151,6 +151,19 @@ describe('GanttView', () => {
     expect(bar('issue-1')).not.toBeNull();
   });
 
+  it('drag_is_corrected_for_interface_zoom', async () => {
+    document.documentElement.style.setProperty('--ui-zoom', '1.15');
+    try {
+      await show([issue(1, { start_date: '2026-12-01', due: { Date: '2026-12-03' } })]);
+      const update = vi.spyOn(api.issues, 'update');
+      dragBy(bar('issue-1'), 14 * 7 * 1.15); // one week of pointer travel at 115%
+      await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+      expect(update).toHaveBeenCalledWith(1, { start_date: '2026-12-08', due: { Date: '2026-12-10' } });
+    } finally {
+      document.documentElement.style.removeProperty('--ui-zoom');
+    }
+  });
+
   it('drag_keeps_datetime_due_time_and_zone', async () => {
     const due = { DateTime: { utc: '2026-12-03T15:00:00Z', tz: 'US/Eastern' } };
     await show([issue(1, { start_date: '2026-12-01', due })]);

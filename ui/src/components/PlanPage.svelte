@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cssDelta, cssPoint } from '../lib/zoom';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { Event, Issue, Status } from '../lib/bindings';
@@ -107,7 +108,7 @@
     if (!pending) return;
     if (!drag && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < 4) return;
     drag = pending;
-    ghost = { x: e.clientX, y: e.clientY, text: drag.kind === 'new' ? `${drag.issue.key} ${drag.issue.title}` : drag.event.title };
+    ghost = { x: cssDelta(e.clientX), y: cssDelta(e.clientY), text: drag.kind === 'new' ? `${drag.issue.key} ${drag.issue.title}` : drag.event.title };
   }
   const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), stop());
   function up(e: PointerEvent) {
@@ -122,7 +123,7 @@
     if (!col) return;
     const r = col.getBoundingClientRect();
     const day = col.dataset.day!;
-    const at = minuteAt(e.clientY - r.top - (d.kind === 'move' ? d.grab : 0), r.height);
+    const at = minuteAt(cssPoint(e.clientY) - r.top - (d.kind === 'move' ? d.grab : 0), r.height);
     if (d.kind === 'new') void create(d.issue, day, at, lengthFor(d.issue));
     else {
       const from = minutesOf(d.event.starts_at);
@@ -224,7 +225,7 @@
             {#if isBlock(e)}
               <div class="block" class:sel={selected === e.id} class:done={e.issue_ids.every(isDone)} data-event={e.id} role="button" tabindex="0" aria-label={`${e.title}, ${clock(from)} to ${clock(to)}`}
                 style:top={pxTop(from)} style:height={`calc(${Math.max(1, (to - from) / STEP)} * var(--plan-slot))`}
-                onpointerdown={(ev) => ev.button === 0 && begin({ kind: 'move', event: e, grab: ev.clientY - ev.currentTarget.getBoundingClientRect().top, x: ev.clientX, y: ev.clientY })}
+                onpointerdown={(ev) => ev.button === 0 && begin({ kind: 'move', event: e, grab: cssPoint(ev.clientY) - ev.currentTarget.getBoundingClientRect().top, x: ev.clientX, y: ev.clientY })}
                 onclick={() => (selected = e.id)} onkeydown={(ev) => ev.key === 'Enter' && (selected = e.id)}>
                 <span class="when">{clock(from)}</span> <span class="t">{e.title}</span>
                 <button class="x" aria-label={`Remove ${e.title}`} onpointerdown={(ev) => ev.stopPropagation()} onclick={(ev) => (ev.stopPropagation(), void remove(e))}>×</button>
