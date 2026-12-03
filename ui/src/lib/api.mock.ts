@@ -669,11 +669,14 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         return api.issues.update(id, { due: dueMoved(i, nextDue(rule!, dueDay(i) ?? today, today)) });
       },
       get: async (id) => getIssue(id),
-      // The prefix is display-only: the number alone identifies the issue.
+      // Port of issues::get_by_key: case-insensitive, digits with no sign or leading zero, and the prefix must be the current one.
       getByKey: async (key) => {
-        // Same forms as the backend: a case-insensitive prefix, digits with no sign and no leading zero.
-        const m = /^([A-Z]{2,5})-([1-9]\d*)$/.exec(key.trim().toUpperCase());
-        return s.issues.find((i) => i.id === Number(m?.[2])) ?? fail('NotFound', `issue ${key}`);
+        const up = key.trim().toUpperCase();
+        const m = /^([A-Z]{2,5})-([1-9]\d*)$/.exec(up);
+        if (!m) return fail('NotFound', `issue ${key}`);
+        const ours = settings.get('issue_prefix');
+        if (m[1] !== ours) return fail('NotFound', `issue ${up}: issue keys here start with ${ours}-, such as ${ours}-${m[2]}`);
+        return s.issues.find((i) => i.id === Number(m[2])) ?? fail('NotFound', `issue ${key}`);
       },
       archive: async (id) => {
         const i = getIssue(id);

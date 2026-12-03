@@ -546,7 +546,8 @@ fn points_flags_and_insights() {
         &db,
         &["insights", "velocity", "--project", "1", "--periods", "3"],
     );
-    assert_eq!(v.as_array().map(Vec::len), Some(3));
+    // The issue was just created: earlier weeks are before the first issue and dropped.
+    assert_eq!(v.as_array().map(Vec::len), Some(1));
     assert!(
         !run(&db, &["insights", "progress", "--measure", "count"])
             .status
