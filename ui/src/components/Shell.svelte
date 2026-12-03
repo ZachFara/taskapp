@@ -7,8 +7,6 @@
   import { cubicOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';
   import { navigate } from '../app/routes';
-  import { api } from '../lib/api';
-  import type { SyncStatus } from '../lib/bindings';
   import { shortcutFor } from '../lib/commands';
   import { refreshAll } from '../lib/stores.svelte';
     import Contour from '../ui/Contour.svelte';
@@ -17,6 +15,7 @@
   import Kbd from '../ui/Kbd.svelte';
   import Tooltip from '../ui/Tooltip.svelte';
   import Splitter from './Splitter.svelte';
+  import SyncButton from './SyncButton.svelte';
   import { clampWidth, readFlag, readWidth, writeFlag, writeWidth } from '../lib/paneSize';
   import '../lib/interfaceSize.svelte'; // applies the saved interface size before the first paint
   import { ms, replay } from '../lib/motion.svelte'; // also applies the saved animation speed before the first paint
@@ -33,11 +32,6 @@
     route = '',
     focus = false,
   }: { sidebar?: Snippet; tabBar?: Snippet; panel?: Snippet; children: Snippet; crumb?: { label: string; href?: string }[]; panelOpen?: boolean; onsearch?: () => void; route?: string; focus?: boolean } = $props();
-
-  let sync = $state<SyncStatus | null>(null);
-  const syncError = $derived(
-    sync ? Object.values(sync).map((s) => (s === 'Off' ? undefined : s?.Error?.message)).find((m) => m !== undefined) : undefined,
-  );
 
   // Sidebar and panel widths are per device; the commands below are the keys and the menu entries for them.
   const SIDE = { key: 'cairn.sidebarWidth', def: 232, min: 180, max: 360 };
@@ -75,7 +69,6 @@
 
   onMount(() => {
     void refreshAll().catch(() => {});
-    void api.sync.status().then((s) => (sync = s)).catch(() => {});
     const on = (type: string, fn: () => void) => {
       addEventListener(type, fn);
       return () => removeEventListener(type, fn);
@@ -153,13 +146,7 @@
         {#each hints as h (h.text)}
           <span><Kbd keys={h.keys} />{h.text}</span>
         {/each}
-        <span class="sync">
-          {#if syncError !== undefined}
-            <span class="dot error" role="status" aria-label={syncError}></span> {syncError}
-          {:else}
-            <span class="dot"></span> Sync ok
-          {/if}
-        </span>
+        <span class="sync"><SyncButton /></span>
       </footer>
     </div>
     {#if panelOpen}
@@ -211,8 +198,6 @@
   .legend { flex: none; display: flex; align-items: center; gap: var(--s-7); height: var(--row-h); padding: 0 var(--s-7); background: var(--raised); color: var(--muted); font-size: var(--fs-sm); }
   .legend > span { display: inline-flex; align-items: center; gap: var(--s-3); white-space: nowrap; }
   .sync { margin-left: auto; }
-  .dot { width: var(--s-4); height: var(--s-4); border-radius: var(--r-round); background: var(--positive); }
-  .dot.error { background: var(--signal); }
   .panel { position: relative; flex: none; width: var(--panel-w); min-height: 0; display: flex; flex-direction: column; background: var(--raised); border-left: 1px solid var(--border); overflow: hidden; }
   /* The panel moves by transform (fly), not width: the list beside it keeps its layout, and dims a little. */
   .main { transition: opacity var(--dur-3) var(--ease); }

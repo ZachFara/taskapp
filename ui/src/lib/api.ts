@@ -92,8 +92,16 @@ function watchWrites(a: Api): Api {
 
 const mode = import.meta.env.VITE_API_MODE;
 
+// The demo's sync: the calendar synced, Reminders never given access (the state the sync panel was designed from).
+const demoSync = (at = new Date().toISOString()) => ({
+  gcal: { Ok: { at } },
+  reminders: { Error: { at, message: 'invalid: Reminders access is off: press Authorize in Settings > Reminders' } },
+  export: 'Off' as const,
+  backup: { Ok: { at } },
+});
+
 export let api: Api = watchWrites(
-  mode === 'mock' ? createMockApi(location.search.includes('fresh') ? { ...fixtures, workspace: { setup_done: false, name: null, key: 'ABC', timezone: 'UTC' } } : { ...fixtures, decisions: structuredClone(demoDecisions), goals: demoGoals(fixtures.projects.map((p) => p.id)) }) : mode === 'http' ? httpApi() : build((key, args) => (commands as any)[key](...args)),
+  mode === 'mock' ? createMockApi(location.search.includes('fresh') ? { ...fixtures, workspace: { setup_done: false, name: null, key: 'ABC', timezone: 'UTC' } } : { ...fixtures, decisions: structuredClone(demoDecisions), goals: demoGoals(fixtures.projects.map((p) => p.id)), sync: demoSync() }) : mode === 'http' ? httpApi() : build((key, args) => (commands as any)[key](...args)),
 );
 
 /** Swaps the implementation; tests use it to install the mock. */

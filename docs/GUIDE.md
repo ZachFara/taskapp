@@ -57,7 +57,7 @@ The same screen has a second choice, "Restore from an export": see [Restore](#re
   filter, Group, Sort and Display buttons; on the right Rename, Insights, Pin, a menu (Save as new view, New view...,
   Save as template, Reset to template, Delete view) and a New issue button.
 - **Legend bar (bottom).** Key hints read from the registry: move (`j`/`k`), open (`enter`), status (`s`), commands
-  (mod+k), plus the sync state ("Sync ok" or the sync error). The "select" hint is meant to be there but is not shown
+  (mod+k), plus the sync button on the right (see [Reminders and Google Calendar](#reminders-and-google-calendar)). The "select" hint is meant to be there but is not shown
   (see [Limits](#limits-and-not-built-yet)).
 - **Issue panel.** Opening an issue (`enter`, or click a row) docks a panel on the right; drag its left edge to
   resize it (mouse only).
@@ -785,9 +785,14 @@ restoring the backup it wrote (`taskapp backup restore`).
 - **Google Calendar** (Settings > Calendar): "Connect Google Calendar", choose a calendar (use a dedicated one),
   turn on "Enable notifications". Sync is one way: the app writes events and overwrites manual edits to its own events.
   Needs your Google Cloud OAuth client and a Google login (setup steps in docs/gcal.md). Not verified against a real account.
-- The legend bar shows the sync state; a sync error appears there. If Reminders access is off (a fresh build), it says
-  "Reminders access is off: press Authorize in Settings > Reminders".
-- **Sync now**: the command menu has "Sync now" (runs every sync step in the app). From the terminal,
+- The legend bar's sync button says when the app last synced ("Synced 9:14 PM"), or which sync failed ("Export
+  failed", red). "Reminders off" means macOS has not given the app access to Reminders. "Sync off" means nothing syncs.
+  Click it for the Sync panel: one row per service (Google Calendar, Reminders import, Export, Backups) with its
+  state, time, one sentence and its actions: Sync now, Settings, and for Reminders without access "Allow access" or
+  "Turn off Reminders import". It updates after every sync. Settings > Calendar and Settings > Reminders read the same
+  status, so they say "Connected" once a sync worked.
+- **Sync now**: the command menu has "Sync now" (runs every sync step in the app; the button says "Syncing…", then
+  a toast says how it ended). From the terminal,
   `taskapp sync now [--helper PATH]` runs the Reminders import and the Google Calendar update once against the
   database, because the CLI cannot reach the running app. The helper defaults to
   `/Applications/Cairn.app/Contents/MacOS/reminders-helper`. Both steps do nothing when their setting is off.
@@ -801,7 +806,7 @@ Calendar, Export, Backups, and "Keyboard shortcuts" (opens the sheet). `mod+s` s
 |---|---|---|
 | Workspace name | text | Must not be empty. |
 | Workspace key | 2 to 5 capital letters | New issues use it; existing keys keep working. |
-| Time zone | IANA name | Calendar alerts land at this time of day. A change applies after restart. |
+| Time zone | IANA name | Days start and end in this zone: today, due dates and the calendar digests follow it. A change applies after restart. |
 | Week starts on | Sunday, Monday (Saturday is offered but is refused, see Limits) | |
 | Theme | System, Light, Dark | Also the top-bar button. |
 | Estimation | None, Points, Time, Both | |

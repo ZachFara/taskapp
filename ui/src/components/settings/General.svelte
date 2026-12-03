@@ -116,7 +116,7 @@
     <div class="st-field">
       <span>Time zone</span>
       <Select label="Time zone" items={zoneItems} bind:value={zone} />
-      <span class="st-hint">Calendar alerts land at this time of day. A change applies after restart.</span>
+      <span class="st-hint">Days start and end in this zone: today, due dates and the calendar digests follow it. A change applies after restart.</span>
     </div>
     <div class="st-field">
       <span>Week starts on</span>
