@@ -6,7 +6,7 @@ import { listCommands, type Ctx } from '../../lib/commands';
 import Sidebar from '../Sidebar.svelte';
 import { CARDS } from './cards';
 import DashboardPage from './DashboardPage.svelte';
-import { dashboard, moveCard, orderedCards, toggleCard } from './dashboard.svelte';
+import { dashboard, moveCard, orderedCards, set, toggleCard } from './dashboard.svelte';
 import { features, setFeature } from '../../lib/features.svelte';
 import type { Metrics, MetricsQuery } from './metrics';
 
@@ -40,7 +40,7 @@ async function open(answer: (q: MetricsQuery) => Promise<Metrics> | Metrics, com
 beforeEach(() => {
   localStorage.clear();
   features.dashboard = true;
-  Object.assign(dashboard, { range: 'month', from: '', to: '', measure: 'Count', order: [], hidden: [], project: null, label: null });
+  Object.assign(dashboard, { range: 'month', from: '', to: '', measure: 'Count', order: [], hidden: [], showEmpty: false, project: null, label: null });
   asked.length = 0;
 });
 afterEach(() => {
@@ -94,6 +94,16 @@ describe('DashboardPage', () => {
     const saved = JSON.parse(localStorage.getItem('cairn.dashboard')!);
     expect(saved.order.slice(0, 2)).toEqual(['burnup', 'summary']);
     expect([...saved.hidden].sort()).toEqual(CARDS.map((c) => c.id).sort());
+  });
+
+  it('hides a card that has nothing in it until Show empty cards is on', async () => {
+    await open(() => metrics());
+    expect(document.querySelector('section[aria-label="Velocity"]')).toBeNull();
+    expect(document.querySelector('section[aria-label="Summary"]')).not.toBeNull();
+    set({ showEmpty: true });
+    await settle();
+    expect(document.querySelector('section[aria-label="Velocity"]')).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem('cairn.dashboard')!).showEmpty).toBe(true);
   });
 
   it('applies the saved project and label filter on load', async () => {

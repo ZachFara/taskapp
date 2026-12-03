@@ -24,7 +24,8 @@ export type CardProps = { metrics: Metrics; measure: 'Count' | 'Points'; filter:
 import WaitingCard from './WaitingCard.svelte';
 
 /** One entry per card; the later tickets (MIT-328 to 334) add theirs here. A card never fetches: it draws `metrics`. */
-export const CARDS: { id: string; title: string; wide?: boolean; component: Component<CardProps> }[] = [
+/** `empty` says a card has nothing to show; it is hidden unless Show empty cards is on. */
+export const CARDS: { id: string; title: string; wide?: boolean; component: Component<CardProps>; empty?: (p: CardProps) => boolean }[] = [
   { id: 'summary', title: 'Summary', component: SummaryCard },
   { id: 'burnup', title: 'Burn-up', wide: true, component: BurnupCard },
   { id: 'cycletime', title: 'Cycle time', component: CycleTimeCard },
@@ -32,16 +33,16 @@ export const CARDS: { id: string; title: string; wide?: boolean; component: Comp
   { id: 'wip', title: 'Work in progress', wide: true, component: WipCard },
   { id: 'throughput', title: 'Throughput', component: ThroughputCard },
   { id: 'created-done', title: 'Created vs completed', component: CreatedDoneCard },
-  { id: 'velocity', title: 'Velocity', component: VelocityCard },
+  { id: 'velocity', title: 'Velocity', component: VelocityCard, empty: (p) => p.metrics.velocity.length === 0 },
   { id: 'ai-vs-me', title: 'AI vs me', component: AiVsMeCard },
   { id: 'by-label', title: 'By label', component: ByLabelCard },
   { id: 'forecast', title: 'Forecast', component: ForecastCard },
-  { id: 'cycle', title: 'Cycle commitment', component: CycleCard },
+  { id: 'cycle', title: 'Cycle commitment', component: CycleCard, empty: (p) => !p.metrics.cycle },
   { id: 'blocked', title: 'Blocked work', component: BlockedCard },
-  { id: 'flow', title: 'Flow efficiency', component: FlowCard },
-  { id: 'stale', title: 'Stale', component: StaleCard },
-  { id: 'stuck', title: 'Stuck projects', component: StuckCard },
-  { id: 'deep', title: 'Deep hours', component: DeepHoursCard },
+  { id: 'flow', title: 'Flow efficiency', component: FlowCard, empty: (p) => !p.metrics.flow || p.metrics.flow.n === 0 },
+  { id: 'stale', title: 'Stale', component: StaleCard, empty: (p) => p.stale.length === 0 },
+  { id: 'stuck', title: 'Stuck projects', component: StuckCard, empty: (p) => p.stuck.length === 0 },
+  { id: 'deep', title: 'Deep hours', component: DeepHoursCard, empty: (p) => !p.metrics.deep || p.metrics.deep.total_hours === 0 },
   { id: 'review', title: 'Weekly review', component: ReviewCard },
-  { id: 'followups', title: 'Follow-ups due', component: WaitingCard },
+  { id: 'followups', title: 'Follow-ups due', component: WaitingCard, empty: (p) => p.waiting.length === 0 },
 ];
