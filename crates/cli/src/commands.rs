@@ -11,8 +11,8 @@ use taskapp_core::{
     IssuePatch, LinkKind, Measure, NewIssue, PinId, PinKind, ProgressScope, PropertyDef,
     PropertyKind, Relation, RelationKind, Result, SelectOption, TemplateId, ViewDef, ViewId,
     ViewTemplateId, attachments, backup, comments, cycles, events, focus, history, import,
-    insights, issues, label_groups, labels, links, metrics, pins, project_statuses, projects,
-    properties, quickadd, relations, search, statuses, templates, undo, view_templates, views,
+    insights, issues, label_groups, labels, links, pins, project_statuses, projects, properties,
+    quickadd, relations, search, statuses, templates, undo, view_templates, views,
 };
 
 use crate::{
@@ -420,43 +420,9 @@ async fn focus_cmd(db: &Db, cmd: FocusCmd) -> Result<Value> {
         }
         FocusCmd::Stop => val(focus::stop(db, SRC).await?),
         FocusCmd::Log { key, range } => {
-            let issue = match key {
-                Some(key) => Some(issue_id(db, &key).await?),
-                None => None,
-            };
-            let (from, to) = focus_days(db, range.as_deref()).await?;
-            let sessions = focus::log(db, issue, from, to).await?;
-            let secs: i64 = sessions
-                .iter()
-                .map(|s| {
-                    (s.ended_at.unwrap_or_else(Utc::now) - s.started_at)
-                        .num_seconds()
-                        .max(0)
-                })
-                .sum();
-            Ok(json!({ "sessions": sessions, "total_minutes": secs / 60 }))
+            taskapp_core::review::focus_log(db, key.as_deref(), range.as_deref()).await
         }
     }
-}
-
-/// The local days a `--range` covers; `all` (or none) covers every session.
-async fn focus_days(
-    db: &Db,
-    range: Option<&str>,
-) -> Result<(Option<NaiveDate>, Option<NaiveDate>)> {
-    let back = match range {
-        None | Some("all") => return Ok((None, None)),
-        Some("day") => 0,
-        Some("week") => 6,
-        Some("month") => 29,
-        Some(other) => {
-            return Err(Error::Invalid(format!(
-                "range is day, week, month or all, not {other}"
-            )));
-        }
-    };
-    let today = metrics::today(db).await?;
-    Ok((Some(today - chrono::Duration::days(back)), Some(today)))
 }
 
 async fn scope(db: &Db, a: &ScopeArgs) -> Result<(ProgressScope, Measure)> {

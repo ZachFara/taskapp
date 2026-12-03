@@ -41,6 +41,7 @@ pub mod recur;
 pub mod references;
 pub mod relation_kinds;
 pub mod relations;
+pub mod review;
 pub mod rows;
 pub mod schedule;
 pub mod search;
