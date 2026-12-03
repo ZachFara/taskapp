@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../lib/dateCommit';
   import { cssDelta, cssPoint } from '../lib/zoom';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
@@ -248,7 +249,7 @@
   {#snippet children()}
     <div class="fields">
       {#if !editing}<label class="field"><span>Issue</span><Select bind:value={fIssue} items={choices} label="Issue" placeholder="Pick an issue" /></label>{/if}
-      <label class="field"><span>Day</span><TextInput bind:value={fDay} label="Day" type="date" /></label>
+      <label class="field"><span>Day</span><span style="display: contents" use:dateCommit={(v) => (fDay = v)}><TextInput value={fDay} label="Day" type="date" /></span></label>
       <label class="field"><span>Start</span><TextInput bind:value={fStart} label="Start" type="time" step="900" /></label>
       <label class="field"><span>Length in minutes</span><TextInput bind:value={fLength} label="Length in minutes" type="number" step="15" min="15" /></label>
       {#if error}<p role="alert" class="error">{error}</p>{/if}

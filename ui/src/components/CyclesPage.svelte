@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../lib/dateCommit';
   import { plural } from '../lib/plural';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
@@ -215,8 +216,8 @@
 <Dialog bind:open={creating} title="New cycle">
   {#snippet children()}
     <TextInput bind:value={name} label="Cycle name" placeholder="Name (optional)" />
-    <TextInput bind:value={start} label="Start date" type="date" />
-    <TextInput bind:value={end} label="End date" type="date" />
+    <span style="display: contents" use:dateCommit={(v) => (start = v)}><TextInput value={start} label="Start date" type="date" /></span>
+    <span style="display: contents" use:dateCommit={(v) => (end = v)}><TextInput value={end} label="End date" type="date" /></span>
   {/snippet}
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (creating = false)}>Cancel</Button>

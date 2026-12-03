@@ -98,7 +98,7 @@ describe('ProcessPage', () => {
     await open(api);
     await press('Schedule');
     document.querySelector<HTMLInputElement>('input[type=date]')!.value = '2999-01-05';
-    document.querySelector<HTMLInputElement>('input[type=date]')!.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector<HTMLInputElement>('input[type=date]')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await submit();
     const done = await api.issues.get(first.id);
     expect(done.due).toEqual({ Date: '2999-01-05' });

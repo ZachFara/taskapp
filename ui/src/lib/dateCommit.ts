@@ -16,12 +16,16 @@ export function dateCommit(node: HTMLElement, commit: (v: string) => void) {
     commit(el.value);
   };
   const key = (e: KeyboardEvent) => e.key === 'Enter' && flush();
+  // What the field held when editing started, so a rejected year goes back to it even after a button changed the value.
+  const start = () => (last = input()?.value ?? last);
+  node.addEventListener('focusin', start);
   node.addEventListener('focusout', flush);
   node.addEventListener('keydown', key);
   return {
     update: (c: (v: string) => void) => (commit = c),
     destroy() {
       flush();
+      node.removeEventListener('focusin', start);
       node.removeEventListener('focusout', flush);
       node.removeEventListener('keydown', key);
     },

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { onMount } from 'svelte';
   import { api } from '../../lib/api';
   import type { Cycle, Issue, Label, NextAction, Project, StaleIssue } from '../../lib/bindings';
@@ -74,8 +75,8 @@
   {#snippet filters()}
     <Select label="Range" items={all} bind:value={() => dashboard.range, (v) => set({ range: v })} />
     {#if dashboard.range === 'custom'}
-      <TextInput type="date" label="From" bind:value={() => dashboard.from, (v) => set({ from: v })} />
-      <TextInput type="date" label="To" bind:value={() => dashboard.to, (v) => set({ to: v })} />
+      <span style="display: contents" use:dateCommit={(v) => set({ from: v })}><TextInput type="date" label="From" value={dashboard.from} /></span>
+      <span style="display: contents" use:dateCommit={(v) => set({ to: v })}><TextInput type="date" label="To" value={dashboard.to} /></span>
     {/if}
     <Select label="Project" items={items(projects, 'All projects')} bind:value={() => String(dashboard.project ?? ''), (v) => set({ project: v ? Number(v) : null })} />
     <Select label="Label" items={items(labels, 'All labels')} bind:value={() => String(dashboard.label ?? ''), (v) => set({ label: v ? Number(v) : null })} />

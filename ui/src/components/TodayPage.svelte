@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../lib/dateCommit';
   import { onMount } from 'svelte';
   import { navigate } from '../app/routes';
   import { api } from '../lib/api';
@@ -116,7 +117,7 @@
                   {#if doneStatus}<Button onclick={() => write(i, { status_id: doneStatus.id })}>Done</Button>{/if}
                   <Button onclick={() => due(i, addDays(today, 1))}>Tomorrow</Button>
                   <Button onclick={() => due(i, addDays(today, 7))}>Next week</Button>
-                  <span class="pick"><TextInput type="date" label={`Pick a due date for ${i.key}`} value={d} onchange={(v) => v && due(i, v)} /></span>
+                  <span class="pick" use:dateCommit={(v) => v && due(i, v)}><TextInput type="date" label={`Pick a due date for ${i.key}`} value={d} /></span>
                 </li>
               {/each}
             </ul>

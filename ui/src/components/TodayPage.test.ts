@@ -46,6 +46,24 @@ describe('the Today page', () => {
     expect(section('Coming up')!.textContent).toContain('Apply for the card');
   });
 
+  it('the date picker saves once when the field loses focus, not on every change', async () => {
+    const api = await page(async (api) => {
+      await api.issues.create({ title: 'Apply for the card', due: { Date: addDays(today(), -1) } });
+    });
+    const input = section('Overdue')!.querySelector<HTMLInputElement>('input[type="date"]')!;
+    const due = async () => (await api.views.query({ filter: null, sorts: [], group_by: null, layout: 'List', columns: [], include_archived: false }))[0].due;
+    input.focus();
+    input.value = '0002-12-10';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(await due()).toEqual({ Date: addDays(today(), -1) });
+    input.value = '2026-12-10';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    input.blur();
+    await settle();
+    expect(await due()).toEqual({ Date: '2026-12-10' });
+  });
+
   it('Done finishes an overdue issue and lists it under Done today', async () => {
     await page(async (api) => {
       await api.issues.create({ title: 'Pay rent', due: { Date: addDays(today(), -3) } });
