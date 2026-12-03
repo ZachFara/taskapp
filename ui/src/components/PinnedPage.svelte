@@ -75,20 +75,7 @@
     else navigate(p.route);
   }
 
-  // The root opens the first pinned view, else the first saved view; /pinned itself stays put.
-  async function home() {
-    if (location.pathname !== '/') return;
-    const first = (await api.views.list())[0];
-    const to = pins.find((p) => p.pin.kind === 'View')?.route ?? (first ? `/view/${first.id}` : null);
-    if (!to) return;
-    history.replaceState(null, '', to);
-    dispatchEvent(new PopStateEvent('popstate'));
-  }
-
-  onMount(async () => {
-    await load();
-    await home();
-  });
+  onMount(load);
 </script>
 
 <PageHeader title="Pinned" icon="icon:pin" />

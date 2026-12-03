@@ -12,6 +12,8 @@
   import { setTooltips, tooltips } from '../../lib/tooltips.svelte';
   import { changeToasts, setChangeToasts } from '../../lib/changeToasts.svelte';
   import Switch from '../../ui/Switch.svelte';
+  import { launchRoute, setLaunchRoute } from '../../lib/tabs.svelte';
+  import { views } from '../../lib/stores.svelte';
   import { estimationItems, scaleItems } from '../insights/estimation';
 
   const KEY = /^[A-Z]{2,5}$/;
@@ -36,6 +38,12 @@
     { value: 'normal', label: 'Normal' },
     { value: 'slow', label: 'Slow' },
   ];
+  const launchItems = $derived([
+    { value: '/today', label: 'Today' },
+    { value: '/pinned', label: 'Pinned' },
+    ...views.map((v) => ({ value: `/view/${v.id}`, label: v.name })),
+  ]);
+  let launch = $state(launchRoute());
   const weekItems = [
     { value: 'sunday', label: 'Sunday' },
     { value: 'monday', label: 'Monday' },
@@ -113,6 +121,11 @@
     <div class="st-field">
       <span>Week starts on</span>
       <Select label="Week starts on" items={weekItems} bind:value={week} />
+    </div>
+    <div class="st-field">
+      <span>Launch page</span>
+      <Select label="Launch page" items={launchItems} bind:value={() => launch, (v) => setLaunchRoute((launch = v))} />
+      <span class="st-hint">The page the app opens on, on this device. Applies at the next launch; no need to save.</span>
     </div>
     <div class="st-field">
       <span>Theme</span>

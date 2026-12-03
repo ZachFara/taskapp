@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe('g jumps', () => {
   it.each([
-    ['m', '/my'],
+    ['y', '/today'],
     ['v', '/views'],
     ['p', '/projects'],
     ['t', '/projects/timeline'],

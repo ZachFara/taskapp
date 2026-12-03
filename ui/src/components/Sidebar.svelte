@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Collapse from '../ui/Collapse.svelte';
   import { cubicOut } from 'svelte/easing';
   import { slide } from 'svelte/transition';
@@ -24,7 +24,7 @@
   import Menu from '../ui/Menu.svelte';
   import MenuItem from '../ui/MenuItem.svelte';
   import { runRow } from '../lib/rowUi.svelte';
-  import { sidebarPrefs } from '../lib/sidebarPrefs.svelte';
+  import { mostUsed, noteViewOpen, sidebarPrefs } from '../lib/sidebarPrefs.svelte';
   import { decisions, openDecisions, watchDecisions } from '../lib/decisions.svelte';
   import { labelFor } from '../lib/commands';
   import { shortcutFor } from '../lib/commands';
@@ -36,7 +36,7 @@
   let { route = location.pathname }: { route?: string } = $props();
 
   let pins = $state<ResolvedPin[]>([]);
-  let closed = $state<Record<string, boolean>>({});
+  let closed = $state<Record<string, boolean>>({ more: true });
   let cycles = $state<Cycle[]>([]);
   let error = $state('');
   let sparklines = $state(false);
@@ -100,7 +100,13 @@
   // Issue views and project views share the section and its folders.
   const viewRows = $derived(tree('view', views));
   const projectRows = $derived(tree('project', projects));
-  const cycleRows = $derived(tree('cycle', cycles));
+  // The compact sections: the views opened most on this device, and the projects under way or pinned.
+  const usedViews = $derived(mostUsed(views));
+  const shortProjects = $derived(projects.filter((p) => !p.archived_at && (projectStatuses.find((x) => x.id === p.status_id)?.category === 'Started' || isPinned('Project', p.slug))));
+  $effect(() => {
+    const m = /^\/view\/(\d+)/.exec(route);
+    if (m) untrack(() => noteViewOpen(Number(m[1])));
+  });
 
   /** The rows inside a folder, as the real tree draws them (a shut folder has none), and the folder's own depth. */
   function contents(f: ViewFolder) {
@@ -113,7 +119,8 @@
   }
 
   /** What the drag needs to know about a row: what it is, where it sits, and the line or highlight to draw. */
-  const attrs = (section: FolderSection, type: 'item' | 'folder', id: number, label: string, r: { container: number | null; pos: number; depth: number }, open = false) => ({
+  // A row of a short list (pos -1) has no place in a folder tree, so it takes no drag.
+  const attrs = (section: FolderSection, type: 'item' | 'folder', id: number, label: string, r: { container: number | null; pos: number; depth: number }, open = false) => r.pos < 0 ? {} : ({
     'data-drag': type,
     'data-section': section,
     'data-id': id,
@@ -155,11 +162,12 @@
     </Menu>
   </div>
   {/snippet}
-  {#if section === 'project'}
-    <!-- Right-click on the Projects header: list every project here or only link "All projects". -->
+  {#if section === 'project' || section === 'view'}
+    <!-- Right-click on the Projects or Views header: list all of them here, in their folders, or only the short list. -->
+    {@const [cmd, on] = section === 'project' ? ['sidebar.showProjects', sidebarPrefs.showProjects] : ['sidebar.showViews', sidebarPrefs.showViews]}
     <ContextMenu>
       {#snippet area()}{@render bar()}{/snippet}
-      <MenuItem label="Show projects in the sidebar" icon={sidebarPrefs.showProjects ? 'check' : undefined} onSelect={() => runRow('sidebar.showProjects', undefined)} />
+      <MenuItem label={labelFor(cmd) ?? cmd} icon={on ? 'check' : undefined} onSelect={() => runRow(cmd, undefined)} />
     </ContextMenu>
   {:else}{@render bar()}{/if}
 {/snippet}
@@ -261,57 +269,76 @@
 {/snippet}
 
 {#snippet allProjects()}<li class="row">{@render navLink('/projects', 'project', 'All projects', 'nav.projects', route === '/projects')}</li>{/snippet}
-{#snippet allCycles()}<li class="row">{@render navLink('/cycles', 'cycle', 'All cycles', 'nav.cycles', route === '/cycles')}</li>{/snippet}
+{#snippet allViews()}<li class="row">{@render navLink('/views', 'list', 'All views', 'nav.views', route === '/views')}</li>{/snippet}
+<!-- A flat short list of a section's items, with the link to its full page last. -->
+{#snippet short(items: any[], leaf: Snippet<[any, TreeRow<any>]>, all: Snippet)}
+  <ul>
+    {#each items as x (x.id)}{@render leaf(x, { type: 'item', item: x, depth: 0, container: null, pos: -1 } as TreeRow<any>)}{/each}
+    {@render all()}
+  </ul>
+{/snippet}
 
 <!-- Pointer drag, not HTML5 drag: the Mac app's web view does not deliver drop events reliably. -->
 <nav aria-label="Sidebar" data-on-frame use:dragRows={dragOpts} ondragstart={(e) => e.preventDefault()}>
   {#if error}<p role="alert" class="error">{error}</p>{/if}
 
   <ul class="top">
-    <li>{@render navLink('/my', 'user', 'My issues', 'nav.my', route === '/my')}</li>
+    <li>{@render navLink('/today', 'sun', 'Today', 'nav.today', route === '/today')}</li>
+    <!-- "Since you looked" sits directly under Today. -->
   </ul>
 
-  <section aria-label="Pinned">
-    {@render head('pinned', 'Pinned', pins.length, 'pin')}
-    <Collapse open={!closed.pinned}>{@render rowsOf('pin', pinRows, pinLeaf)}</Collapse>
-  </section>
+  {#if pins.length}
+    <section aria-label="Pinned">
+      {@render head('pinned', 'Pinned', pins.length, 'pin')}
+      <Collapse open={!closed.pinned}>{@render rowsOf('pin', pinRows, pinLeaf)}</Collapse>
+    </section>
+  {/if}
 
   <section aria-label="Views">
     {@render head('views', 'Views', views.length, 'view')}
-    <Collapse open={!closed.views}>{@render rowsOf('view', viewRows, viewLeaf)}</Collapse>
+    <Collapse open={!closed.views}>
+      {#if sidebarPrefs.showViews}{@render rowsOf('view', viewRows, viewLeaf)}{:else}{@render short(usedViews, viewLeaf, allViews)}{/if}
+    </Collapse>
   </section>
 
   <section aria-label="Projects">
     {@render head('projects', 'Projects', projects.length, 'project')}
     <Collapse open={!closed.projects}>
-      {#if sidebarPrefs.showProjects}{@render rowsOf('project', projectRows, projectLeaf, allProjects)}{:else}<ul>{@render allProjects()}</ul>{/if}
+      {#if sidebarPrefs.showProjects}{@render rowsOf('project', projectRows, projectLeaf, allProjects)}{:else}{@render short(shortProjects, projectLeaf, allProjects)}{/if}
     </Collapse>
   </section>
 
-  {#if isOn('cycles')}
-    <section aria-label="Cycles">
-      {@render head('cycles', 'Cycles', cycles.length, 'cycle')}
-      <Collapse open={!closed.cycles}>{@render rowsOf('cycle', cycleRows, cycleLeaf, allCycles)}</Collapse>
-    </section>
-  {/if}
+  <!-- Pages used now and then fold here; every one is also in the command menu. -->
+  <section aria-label="More">
+    <div class="row">
+      <button class="head" type="button" aria-expanded={!closed.more} onclick={() => (closed.more = !closed.more)}>
+        <span class="chev" data-collapsed={!!closed.more}><Icon name="chevron-down" size={12} /></span><span>More</span>
+      </button>
+    </div>
+    <Collapse open={!closed.more}>
+      <ul>
+        {#if isOn('process_inbox')}<li>{@render navLink('/process', 'inbox', 'Process Inbox', 'nav.process', route === '/process')}</li>{/if}
+        {#if isOn('time_blocking')}<li>{@render navLink('/plan', 'clock', 'Today plan', 'nav.plan', route === '/plan')}</li>{/if}
+        {#if isOn('next_actions')}<li>{@render navLink('/next', 'flag', 'Next actions', 'nav.next', route === '/next')}</li>{/if}
+        {#if isOn('process_inbox')}<li>{@render navLink('/tickler', 'clock', 'Tickler', 'nav.tickler', route === '/tickler')}</li>{/if}
+        {#if isOn('goals')}<li>{@render navLink('/goals', 'target', 'Goals', 'nav.goals', route === '/goals' || route.startsWith('/goal/'))}</li>{/if}
+        {#if isOn('waiting')}<li>{@render navLink('/waiting', 'clock', 'Waiting for', 'nav.waiting', route === '/waiting')}</li>{/if}
+        {#if isOn('events')}<li>{@render navLink('/events', 'calendar', 'Events', 'nav.events', route === '/events' || route.startsWith('/event/'))}</li>{/if}
+        {#if isOn('cycles')}<li>{@render navLink('/cycles', 'cycle', 'Cycles', 'nav.cycles', route === '/cycles')}</li>{/if}
+      </ul>
+    </Collapse>
+  </section>
 
-  <ul class="top">
-    {#if isOn('process_inbox')}<li>{@render navLink('/process', 'inbox', 'Process Inbox', 'nav.process', route === '/process')}</li>{/if}
-    {#if isOn('process_inbox')}<li>{@render navLink('/tickler', 'clock', 'Tickler', 'nav.tickler', route === '/tickler')}</li>{/if}
-    {#if isOn('dashboard')}<li>{@render navLink('/dashboard', 'chart', 'Dashboard', 'nav.dashboard', route === '/dashboard')}</li>{/if}
-    {#if isOn('time_blocking')}<li>{@render navLink('/plan', 'clock', 'Today plan', 'nav.plan', route === '/plan')}</li>{/if}
-    {#if isOn('next_actions')}<li>{@render navLink('/next', 'flag', 'Next actions', 'nav.next', route === '/next')}</li>{/if}
-    {#if isOn('weekly_review')}<li>{@render navLink('/review', 'check', 'Weekly review', 'nav.review', route === '/review')}</li>{/if}
-    {#if isOn('goals')}<li>{@render navLink('/goals', 'target', 'Goals', 'nav.goals', route === '/goals' || route.startsWith('/goal/'))}</li>{/if}
-    {#if isOn('waiting')}<li>{@render navLink('/waiting', 'clock', 'Waiting for', 'nav.waiting', route === '/waiting')}</li>{/if}
-    {#if isOn('events')}<li>{@render navLink('/events', 'calendar', 'Events', 'nav.events', route === '/events' || route.startsWith('/event/'))}</li>{/if}
-    {#if isOn('decisions')}<li>{@render navLink('/decisions', 'chat', 'Decisions', 'nav.decisions', route === '/decisions', waiting.length > 0 && !decisions.error ? { n: waiting.length, urgent: blocking } : undefined)}</li>{/if}
-  </ul>
-
-  <ul class="bottom">
-    <li>{@render navLink('/archive', 'archive', 'Archive', 'nav.archive', route === '/archive')}</li>
-    <li>{@render navLink('/settings/general', 'settings', 'Settings', 'nav.settings', route.startsWith('/settings'))}</li>
-  </ul>
+  <section class="bottom" aria-label="Review">
+    <h2 class="cap">Review</h2>
+    <ul>
+      {#if isOn('weekly_review')}<li>{@render navLink('/review', 'check', 'Weekly review', 'nav.review', route === '/review')}</li>{/if}
+      {#if isOn('dashboard')}<li>{@render navLink('/dashboard', 'chart', 'Dashboard', 'nav.dashboard', route === '/dashboard')}</li>{/if}
+      {#if isOn('decisions')}<li>{@render navLink('/decisions', 'chat', 'Decisions', 'nav.decisions', route === '/decisions', waiting.length > 0 && !decisions.error ? { n: waiting.length, urgent: blocking } : undefined)}</li>{/if}
+      <li>{@render navLink('/archive', 'archive', 'Archive', 'nav.archive', route === '/archive')}</li>
+      <li>{@render navLink('/settings/general', 'settings', 'Settings', 'nav.settings', route.startsWith('/settings'))}</li>
+    </ul>
+  </section>
 </nav>
 
 <style>
@@ -319,7 +346,8 @@
   .chev[data-collapsed='true'] { transform: rotate(-90deg); }
   nav { display: flex; flex-direction: column; gap: var(--s-2); min-height: 100%; padding: 0 var(--s-4) var(--s-4); color: var(--frame-ink); font-size: var(--fs-md); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
-  .bottom { margin-top: auto; padding-top: var(--s-4); }
+  .bottom { margin-top: auto; }
+  .cap { display: flex; align-items: center; height: var(--ctl-h); margin: var(--s-4) 0 0; padding: 0 var(--s-3); color: var(--frame-muted); font-size: var(--fs-sm); font-weight: 600; }
   .item { display: flex; align-items: center; gap: var(--s-5); flex: 1; min-width: 0; height: var(--ctl-h); padding: 0 var(--s-3); border-radius: var(--r-ctl); color: var(--frame-ink); text-decoration: none; font-weight: 500; transition: background var(--dur-1) var(--ease); }
   .item :global(svg) { flex: none; color: var(--frame-muted); }
   .item:hover { background: var(--frame-inset); }

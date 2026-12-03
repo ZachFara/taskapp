@@ -24,7 +24,7 @@
   import LinkSolution from '../components/LinkSolution.svelte';
   import NextPrompt from '../components/NextPrompt.svelte';
   import { fresh } from '../lib/motion.svelte';
-  import { follow, openInTab, startRoute, tabs } from '../lib/tabs.svelte';
+  import { follow, home, openInTab, startRoute, tabs } from '../lib/tabs.svelte';
   import TabBar from '../components/TabBar.svelte';
   import { dismiss, onWrote, say } from '../components/undoState.svelte';
   import { watchDockBadge } from '../lib/dockBadge.svelte';
@@ -32,6 +32,11 @@
 
   let path = $state(startRoute(location.pathname));
   if (path !== location.pathname) history.replaceState(null, '', path);
+  // Going to '/' (Restore, Done in Process Inbox) lands on the launch page.
+  function moved() {
+    path = home(location.pathname);
+    if (path !== location.pathname) history.replaceState(null, '', path);
+  }
   // The active tab remembers each page the app moves to.
   $effect(() => {
     const p = path;
@@ -92,13 +97,12 @@
     if (f !== null && untrack(() => selectedIssueId.value) !== null) selectedIssueId.value = f;
   });
 
-  const LABELS: Record<string, string> = { my: 'My issues', inbox: 'Inbox', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals' , waiting: 'Waiting for', tickler: 'Tickler', plan: 'Today plan', next: 'Next actions', archive: 'Archive', focus: 'Focus', pinned: 'Pinned', timeline: 'Timeline' };
+  const LABELS: Record<string, string> = { today: 'Today', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals', waiting: 'Waiting for', tickler: 'Tickler', plan: 'Today plan', next: 'Next actions', archive: 'Archive', focus: 'Focus', timeline: 'Timeline' };
   // A parent part that has a page of its own links to it (Projects, Views, Events, Cycles, Settings).
-  const PAGES: Record<string, string> = { view: '/views', views: '/views', project: '/projects', projects: '/projects', event: '/events', events: '/events', cycles: '/cycles', settings: '/settings' };
+  const PAGES: Record<string, string> = { view: '/views', views: '/views', project: '/projects', projects: '/projects', event: '/events', events: '/events', cycles: '/cycles', settings: '/settings/general' };
   const crumbOf = (route: string) => {
     const [a, b] = route.split('/').slice(1);
     const parent = (label: string) => ({ label, href: PAGES[a] });
-    if (!a) return [{ label: 'Pinned' }];
     if (a === 'view') return [parent('Views'), { label: views.find((v) => String(v.id) === b)?.name ?? b }];
     if (a === 'project') return [parent('Projects'), { label: projects.find((p) => p.slug === b)?.name ?? b }];
     if (a === 'issue') return [{ label: 'Issues' }, { label: b }];
@@ -163,10 +167,6 @@
       ['command:issue.create', (e) => openQuickAdd((e as CustomEvent<{ defaults?: IssueDefaults } | null>).detail?.defaults ?? null)],
       ['command:view.refresh', () => {
         if (path.startsWith('/view/')) dispatchEvent(new Event('rows:changed'));
-        else if (path === '/my') {
-          dispatchEvent(new Event('rows:changed'));
-          void refreshAll({ filter: null, sorts: [], group_by: null, layout: 'List', columns: [], include_archived: false });
-        }
         else refreshed++;
       }],
       ['command:settings.restore', () => (restoreOpen = true)],
@@ -232,7 +232,7 @@
   }
 </script>
 
-<svelte:window onpopstate={() => (path = location.pathname)} onclickcapture={openInTab} onauxclickcapture={openInTab} />
+<svelte:window onpopstate={moved} onclickcapture={openInTab} onauxclickcapture={openInTab} />
 
 {#if setup === 'needed'}
   <Setup ondone={() => (setup = 'done')} />

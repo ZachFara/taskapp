@@ -57,28 +57,28 @@ describe('a switched-off feature', () => {
 
 describe('first run gate', () => {
   it('renders_setup_and_no_shell_when_not_set_up', async () => {
-    await open('/my', status(false));
+    await open('/today', status(false));
     expect(q('aside.sidebar')).toBeNull();
     expect(document.body.textContent).toContain('Create workspace');
   });
 
   it('renders_the_shell_when_set_up', async () => {
-    await open('/my', status(true));
+    await open('/today', status(true));
     expect(q('aside.sidebar')).not.toBeNull();
   });
 
   it('treats_a_rejected_status_as_set_up', async () => {
-    await open('/my', { workspace: { status: async () => Promise.reject(new Error('no such command')) } });
+    await open('/today', { workspace: { status: async () => Promise.reject(new Error('no such command')) } });
     expect(q('aside.sidebar')).not.toBeNull();
   });
 
   it('treats_a_missing_status_call_as_set_up', async () => {
-    await open('/my');
+    await open('/today');
     expect(q('aside.sidebar')).not.toBeNull();
   });
 
   it('keys_do_nothing_while_setup_shows', async () => {
-    await open('/my', status(false));
+    await open('/today', status(false));
     press('c');
     await settle();
     expect(q('[role=dialog]')).toBeNull();
@@ -100,20 +100,12 @@ describe('sidebar and frame', () => {
     expect(q<HTMLInputElement>('input[aria-label="Quick filter text"]')?.value).toBe('probe');
   });
 
-  it('updates_my_issues_without_remounting_the_page', async () => {
-    await open('/my');
-    const heading = q('h1')!;
-    dispatchEvent(new Event('command:view.refresh'));
-    await settle();
-    expect(q('h1')).toBe(heading);
-  });
-
   it('marks_the_active_route', async () => {
-    await open('/my');
-    expect(q('aside.sidebar [aria-current=page]')!.textContent).toContain('My issues');
-    navigate('/cycles');
+    await open('/today');
+    expect(q('aside.sidebar [aria-current=page]')!.textContent).toContain('Today');
+    navigate('/settings/general');
     await settle();
-    expect(q('aside.sidebar [aria-current=page]')!.textContent).toContain('All cycles');
+    expect(q('aside.sidebar [aria-current=page]')!.textContent).toContain('Settings');
   });
 
   it('shows_wordmark_and_breadcrumb', async () => {
@@ -133,6 +125,34 @@ describe('sidebar and frame', () => {
     }
   }, 60_000);
 
+  it('the window opening on / shows the launch page: Today, or the one chosen in Settings', async () => {
+    await open('/');
+    expect(location.pathname).toBe('/today');
+    expect(q('h1')!.textContent).toContain('Today');
+    unmount(app!);
+    localStorage.setItem('cairn.launchPage', '/view/1');
+    await open('/');
+    expect(location.pathname).toBe('/view/1');
+    navigate('/');
+    await settle();
+    expect(location.pathname).toBe('/view/1');
+  });
+
+  it('the Settings breadcrumb goes to the General page', async () => {
+    await open('/settings/labels');
+    expect(q('header.topbar nav[aria-label=Breadcrumb] a')!.getAttribute('href')).toBe('/settings/general');
+  });
+
+  it('retired pages are gone: My issues and the inbox stub', async () => {
+    for (const p of ['/my', '/inbox']) {
+      await open(p);
+      expect(document.body.textContent).toContain(`Not found: ${p}`);
+      unmount(app!);
+      app = null;
+      document.body.innerHTML = '';
+    }
+  });
+
   it('breadcrumb_on_a_view_links_back_to_all_views', async () => {
     await open('/view/1');
     const link = q('header.topbar nav[aria-label=Breadcrumb] a') as HTMLAnchorElement;
@@ -142,14 +162,14 @@ describe('sidebar and frame', () => {
 
   it('theme_button_switches_data_theme', async () => {
     setTheme('light');
-    await open('/my');
+    await open('/today');
     q<HTMLButtonElement>('button[aria-label^="Switch theme"]')!.click();
     await settle();
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
   it('search_field_and_help_button_open_palette_and_cheat_sheet', async () => {
-    await open('/my');
+    await open('/today');
     q<HTMLButtonElement>('header.topbar [aria-label="Search or run a command"]')!.click();
     await settle();
     expect(q('[role=dialog][aria-label="Command palette"]')).not.toBeNull();
@@ -170,14 +190,14 @@ describe('keys and overlays', () => {
   });
 
   it('c_opens_quick_add', async () => {
-    await open('/my');
+    await open('/today');
     press('c');
     await settle();
     expect(q('[role=dialog]')!.textContent).toContain('New issue');
   });
 
   it('cmd_k_inside_quick_add_keeps_the_draft', async () => {
-    await open('/my');
+    await open('/today');
     press('c');
     await settle();
     const field = q<HTMLInputElement>('input[data-quickadd]')!;
@@ -189,7 +209,7 @@ describe('keys and overlays', () => {
   });
 
   it('the_toast_clears_when_the_page_changes', async () => {
-    await open('/my');
+    await open('/today');
     say({ label: 'Updated issue', tone: 'success', action: { run: 'undo', text: 'Undo' } });
     await settle();
     expect(q('.toast')).not.toBeNull();
@@ -198,18 +218,18 @@ describe('keys and overlays', () => {
     expect(q('.toast')).toBeNull();
   });
 
-  it('g_m_navigates_through_the_registry', async () => {
+  it('g_y_navigates_through_the_registry', async () => {
     await open('/cycles');
     press('g');
-    press('m');
+    press('y');
     await settle();
-    expect(location.pathname).toBe('/my');
+    expect(location.pathname).toBe('/today');
   });
 });
 
 describe('issue panel', () => {
   async function withIssue() {
-    await open('/my');
+    await open('/today');
     const issue = await api.issues.create({ title: 'Panel probe' });
     await refreshAll();
     selectedIssueId.value = issue.id;
@@ -228,7 +248,7 @@ describe('issue panel', () => {
     press('Escape');
     await settle();
     expect(q('aside.panel')).toBeNull();
-    expect(location.pathname).toBe('/my');
+    expect(location.pathname).toBe('/today');
     expect(selectedIssueId.value).toBeNull();
   });
 
@@ -268,7 +288,7 @@ describe('issue panel', () => {
   });
 
   it('a_vanished_issue_shows_not_found_in_the_panel', async () => {
-    await open('/my');
+    await open('/today');
     selectedIssueId.value = 99999;
     await settle();
     expect(q('aside.panel [role=alert]')!.textContent).toContain('issue #99999');
