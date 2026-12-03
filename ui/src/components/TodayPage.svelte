@@ -87,7 +87,7 @@
   <li class="row" data-key={i.key}>
     {#if st}<StatusGlyph category={st.category} icon={st.icon} color={st.color} size={14} label={st.name} />{/if}
     <span class="key">{i.key}</span>
-    <a class="t" href={`/issue/${i.key}`} onclick={(e) => open(e, i)}>{i.title}</a>
+    <a class="t" href={`/issue/${i.key}`} title={i.title} onclick={(e) => open(e, i)}>{i.title}</a>
     <span class="meta">{#if p}<Pill>{p.name}</Pill>{/if}{@render meta?.()}</span>
   </li>
 {/snippet}
@@ -110,7 +110,7 @@
             <ul>
               {#each lists.overdue as i (i.id)}
                 {@const d = dueDay(i, tz)!}
-                {#snippet late()}<span class="late">Due {dayText(d)}, {plural(daysLate(d, today), 'day', 'days')} late</span>{/snippet}
+                {#snippet late()}<span class="late">{dayText(d)}, {plural(daysLate(d, today), 'day', 'days')} late</span>{/snippet}
                 {@render row(i, late)}
                 <li class="acts">
                   {#if doneStatus}<Button onclick={() => write(i, { status_id: doneStatus.id })}>Done</Button>{/if}
@@ -205,7 +205,7 @@
   .finding { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-body); }
   .finding b { font-weight: 600; }
   .date { margin: var(--s-2) 0 var(--s-6); color: var(--muted); font-size: var(--fs-sm); }
-  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: var(--s-8); align-items: start; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: var(--s-8); align-items: start; }
   @media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
   section { margin-bottom: var(--s-7); }
   h2 { display: flex; align-items: baseline; gap: var(--s-3); margin: 0 0 var(--s-3); font-size: var(--fs-md); font-weight: 600; }
@@ -220,7 +220,7 @@
   .due { color: var(--muted); font-variant-numeric: tabular-nums; }
   .late { color: var(--signal); font-weight: 600; font-size: var(--fs-sm); }
   .acts { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0 var(--s-4); }
-  .pick { width: 10em; }
+  .pick { width: 9em; }
   .empty { display: flex; align-items: center; gap: var(--s-5); padding: var(--s-5) var(--s-6); border-radius: var(--r-ctl); background: var(--raised); }
   .empty p { margin: 0; flex: 1; line-height: var(--lh-body); }
   .blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-3); }
