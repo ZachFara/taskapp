@@ -246,3 +246,20 @@ async fn revert_refuses_to_archive_an_ai_issue_the_owner_commented_on() -> R {
     assert_eq!(issues::get(&db, i.id).await?.archived_at, None);
     Ok(())
 }
+
+#[tokio::test]
+async fn the_first_report_fixes_the_line_a_day_back() -> R {
+    let db = Db::open_in_memory().await?;
+    let first = since::report(&db).await?.since;
+    let day_ago = Utc::now() - Duration::days(1);
+    assert!((first - day_ago).num_seconds().abs() < 60, "{first}");
+    let stored = taskapp_core::settings::get::<chrono::DateTime<Utc>>(&db, since::SEEN_KEY).await?;
+    assert_eq!(stored, Some(first), "the line is stored, not rolling");
+    assert_eq!(since::report(&db).await?.since, first);
+    assert_eq!(
+        undo::undo_status(&db).await?.undo,
+        None,
+        "written without history"
+    );
+    Ok(())
+}

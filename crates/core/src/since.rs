@@ -1,5 +1,5 @@
 //! Since you looked: what others (the CLI and agents) changed after the owner's last-seen marker, one entry per
-//! step. Opening the page only reads; marking seen moves the marker.
+//! step. Opening the page only reads (the very first time it also sets the marker a day back); marking seen moves it.
 
 use std::collections::BTreeSet;
 
@@ -45,14 +45,19 @@ pub struct SinceReport {
 /// Others: the people that are not the owner in the app.
 const OTHERS: &str = "('\"Cli\"', '\"Agent\"')";
 
-/// The report from the marker; never marked, it covers the last day.
+/// The report from the marker. Never marked, the first report sets the marker a day back, so the line stays put
+/// instead of rolling with the clock.
 ///
 /// # Errors
-/// Fails when a query fails.
+/// Fails when a query or the first marker write fails.
 pub async fn report(db: &Db) -> Result<SinceReport> {
-    let since = settings::get::<DateTime<Utc>>(db, SEEN_KEY)
-        .await?
-        .unwrap_or_else(|| Utc::now() - Duration::days(1));
+    let since = if let Some(at) = settings::get::<DateTime<Utc>>(db, SEEN_KEY).await? {
+        at
+    } else {
+        let at = Utc::now() - Duration::days(1);
+        mark_seen(db, at).await?;
+        at
+    };
     report_from(db, since).await
 }
 
