@@ -6,13 +6,14 @@
   import { shortcutFor } from '../../lib/commands/registry';
   import { getWeekStart } from '../../lib/theme.svelte';
   import { dateChips, monthDays } from '../../lib/projectViews';
-  import { localDay } from '../../lib/gantt';
   import Button from '../../ui/Button.svelte';
   import EmptyState from '../../ui/EmptyState.svelte';
   import IconButton from '../../ui/IconButton.svelte';
   import { projectData } from './projectData.svelte';
+  import { workspaceToday } from './today.svelte';
 
-  let { view, today = localDay(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone) }: { view: SavedView; today?: string } = $props();
+  let { view, today: fixedToday }: { view: SavedView; today?: string } = $props();
+  const today = $derived(fixedToday ?? workspaceToday());
   const data = projectData(() => view.def);
   let shown = $state({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 });
   let monday = $state(false);

@@ -6,7 +6,7 @@
   import { api } from '../../lib/api';
   import type { Issue, IssuePatch, Milestone, Project, Relation, Reschedule, SavedView, Status, ViewDef } from '../../lib/bindings';
   import { shortcutFor } from '../../lib/commands/registry';
-  import { ZOOMS, addDays, axis, buildRows, dayDiff, dragDates, localDay, range, saturdays, shiftLocalDays, unscheduled, zoomBy, type Row, type Zoom } from '../../lib/gantt';
+  import { ZOOMS, addDays, axis, buildRows, dayDiff, dragDates, range, saturdays, shiftLocalDays, unscheduled, zoomBy, type Row, type Zoom } from '../../lib/gantt';
   import Button from '../../ui/Button.svelte';
   import EmptyState from '../../ui/EmptyState.svelte';
   import EntityIcon from '../../ui/EntityIcon.svelte';
@@ -18,15 +18,17 @@
   import Tabs from '../../ui/Tabs.svelte';
   import Toast from '../../ui/Toast.svelte';
   import { onRowsChanged } from './onRowsChanged';
+  import { workspaceToday } from './today.svelte';
 
   // The projects route mounts this without a view, which selects projects mode. `today` is a prop so tests are not clock-bound.
   let {
     view = null,
     // A project view lays out its own projects, not issues.
     mode = view && view.entity !== 'project' ? 'issues' : 'projects',
-    today = localDay(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone),
+    today: fixedToday,
     embedded = view !== null,
   }: { view?: SavedView | null; mode?: 'issues' | 'projects'; today?: string; embedded?: boolean } = $props();
+  const today = $derived(fixedToday ?? workspaceToday());
 
   const ALL: ViewDef = { filter: null, sorts: [], group_by: null, layout: 'Gantt', columns: [], include_archived: false };
   // Must equal --row-h-compact: arrows and bar tops are computed in JS.
