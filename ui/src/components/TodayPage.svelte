@@ -10,7 +10,7 @@
   import { localDay } from '../lib/gantt';
   import { addDays, clock, minutesOf } from '../lib/plan';
   import { projects, selectedIssueId } from '../lib/stores.svelte';
-  import { AHEAD, daysLate, finding, statusNamed, todayLists } from '../lib/today';
+  import { AHEAD, daysLate, finding, isForAi, statusNamed, todayLists } from '../lib/today';
   import Button from '../ui/Button.svelte';
   import CommandButton from './CommandButton.svelte';
   import PageHeader from '../ui/PageHeader.svelte';
@@ -31,7 +31,7 @@
   let labels = $state<Label[]>([]);
   let nextIds = $state(new Set<number>());
   let blocks = $state<Event[]>([]);
-  let inbox = $state(0);
+  let inboxIssues = $state<Issue[]>([]);
   let loaded = $state(false);
   let picking = $state(false);
   let allAi = $state(false);
@@ -43,13 +43,13 @@
   async function load() {
     tz = await workspaceZone();
     today = localDay(new Date(), tz);
-    [issues, statuses, labels, nextIds, blocks, inbox] = await Promise.all([
+    [issues, statuses, labels, nextIds, blocks, inboxIssues] = await Promise.all([
       api.views.query(noView),
       api.statuses.list(),
       api.labels.list(),
       isOn('next_actions') ? api.next.list().then((n) => new Set(n.flatMap((r) => (r.issue ? [r.issue.id] : [])))) : new Set<number>(),
       isOn('time_blocking') ? api.events.list(today, addDays(today, 1)).then((l) => l.filter((e) => e.issue_ids.length > 0 && !e.all_day && e.starts_at.slice(0, 10) === today)) : [],
-      api.inbox.list().then((l) => l.length),
+      api.inbox.list(),
     ]);
     loaded = true;
   }
@@ -62,6 +62,11 @@
   const fail = (e: unknown) => say({ label: (e as { message?: string }).message ?? String(e), tone: 'error' });
 
   const lists = $derived(todayLists(issues, statuses, labels, nextIds, today, tz));
+  // Process Inbox leaves For AI items to AI, so the count does too.
+  const inbox = $derived.by(() => {
+    const ai = isForAi(labels);
+    return inboxIssues.filter((i) => !ai(i)).length;
+  });
   const said = $derived(finding(lists, today, tz));
   const statusOf = (i: Issue) => statuses.find((s) => s.id === i.status_id);
   const projectOf = (i: Issue) => projects.find((p) => p.id === i.project_id);

@@ -113,4 +113,13 @@ describe('the Today page', () => {
     expect(q.textContent).toContain('in the Inbox');
     expect([...q.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Process')).toBe(true);
   });
+
+  it('counts the Inbox the way Process does: For AI items are not yours to process', async () => {
+    await page(async (api) => {
+      const ai = await api.labels.create('For AI', 'green');
+      await api.issues.create({ title: 'Captured', status_id: 1 });
+      await api.issues.create({ title: 'Agent work', status_id: 1, label_ids: [ai.id] });
+    });
+    expect(document.querySelector('[aria-label="Waiting on you"] .queue b')!.textContent).toBe('1');
+  });
 });
