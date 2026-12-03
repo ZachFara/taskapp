@@ -319,3 +319,22 @@ async fn a_folder_pin_resolves_by_name_and_goes_with_its_folder() -> R {
     assert_eq!(pins::list_resolved(&db).await?.len(), 0);
     Ok(())
 }
+
+#[tokio::test]
+async fn an_issue_pin_with_another_prefix_is_refused() -> R {
+    let db = Db::open_in_memory().await?;
+    add_issue(&db, 3, "Mine", false).await?;
+    let err = pins::pin(&db, PinKind::Issue, "FOO-3", None)
+        .await
+        .err()
+        .ok_or("pinned FOO-3")?;
+    assert!(err.to_string().contains("ABC-"), "{err}");
+    assert!(
+        pins::set(&db, PinKind::Issue, &["FOO-3".into()], true)
+            .await
+            .is_err()
+    );
+    pins::pin(&db, PinKind::Issue, "abc-3", None).await?;
+    assert_eq!(pins::list_resolved(&db).await?.len(), 1);
+    Ok(())
+}

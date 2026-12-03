@@ -49,7 +49,7 @@ enum Cmd {
     /// Create an issue from quick-add text, such as "Pay rent friday p1 +home #bills".
     Add {
         text: String,
-        /// IANA time zone for relative dates. Defaults to $TZ, then UTC.
+        /// IANA time zone for relative dates. Defaults to the workspace time zone.
         #[arg(long)]
         tz: Option<String>,
     },
@@ -110,9 +110,9 @@ enum Cmd {
         #[command(subcommand)]
         cmd: Option<FeaturesCmd>,
     },
-    /// Undo the newest step, whatever made it (UI, agent or CLI).
+    /// Undo the newest AI step (CLI or agent); the owner's steps in the app are left alone.
     Undo,
-    /// Redo the step most recently undone.
+    /// Redo the AI step most recently undone.
     Redo,
     #[command(subcommand)]
     Backup(BackupCmd),
@@ -164,7 +164,8 @@ enum ApiCmd {
     List,
     /// Show an operation's argument names and types.
     Describe { name: String },
-    /// Call an operation with a JSON object of named arguments.
+    /// Call an operation with a JSON object of named arguments. Deletes need "yes": true; backups go only to the
+    /// usual backup directory; marking Since you looked as seen is the owner's and refused.
     Call {
         name: String,
         #[arg(long, default_value = "{}")]

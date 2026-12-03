@@ -122,6 +122,38 @@ fn operation(name: &str) -> Result<&'static Operation> {
         .ok_or_else(|| Error::NotFound(format!("command {name}")))
 }
 
+/// The table serves AI (the CLI and agents): the owner's Since-you-looked marker is refused, deletes need
+/// `"yes": true` like the friendly tools, and backups go only to the usual backup directory.
+fn guard(name: &str, args: &mut serde_json::Map<String, Value>, backup_dir: &Path) -> Result<()> {
+    if name == "history_mark_seen" {
+        return Err(Error::Invalid(
+            "history_mark_seen moves the owner's Since you looked marker; only the owner marks it, in the app".into(),
+        ));
+    }
+    if (name.contains("delete") || name == "issues_empty_archive")
+        && args.remove("yes") != Some(Value::Bool(true))
+    {
+        return Err(Error::Invalid(format!(
+            "{name} deletes; add \"yes\": true to the arguments to confirm"
+        )));
+    }
+    if name.starts_with("backup_") {
+        match args.get("dir").and_then(Value::as_str) {
+            None => {
+                args.insert("dir".into(), json!(backup_dir.to_string_lossy()));
+            }
+            Some(dir) if Path::new(dir) == backup_dir => {}
+            Some(dir) => {
+                return Err(Error::Invalid(format!(
+                    "backups go only to {}; leave out dir (got {dir})",
+                    backup_dir.display()
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Runs one operation; its changes record `source`.
 ///
 /// # Errors
@@ -134,16 +166,19 @@ pub async fn call(
     args: Value,
 ) -> Result<Value> {
     let op = operation(name)?;
-    if !args.is_object() {
+    let Value::Object(mut args) = args else {
         return Err(Error::Invalid("arguments must be a JSON object".into()));
-    }
+    };
+    guard(name, &mut args, backup_dir)?;
+    let args = Value::Object(args);
     let state = State {
         db,
         backup_dir,
-        tz: std::env::var("TZ")
-            .ok()
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "UTC".into()),
+        // The owner's zone, whatever the shell or agent says: "today" must match the app's.
+        tz: match settings::get::<String>(db, "timezone").await? {
+            Some(tz) => tz,
+            None => workspace::system_tz(),
+        },
     };
     SOURCE.scope(source, (op.handler)(&state, args)).await
 }

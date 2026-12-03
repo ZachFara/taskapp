@@ -26,12 +26,12 @@ pub const TOOLS: &[Row] = &[
     ),
     (
         "api_call",
-        "Run one app operation with ids, not names. One undoable step. Args: name, args (a JSON object as api_describe shows).",
+        "Run one app operation with ids, not names. One undoable step. Args: name, args (a JSON object as api_describe shows). Deletes need \"yes\": true in args; backups go only to the usual backup directory; history_mark_seen is the owner's and refused.",
         &["name"],
     ),
     (
         "attach_image",
-        "Attach a PNG, JPEG, GIF or WebP image (10 MB at most) to an issue's description, or to one of its comments, so it shows inline in the app. Args: key, data (base64), mime (optional; must agree with the bytes), comment_id (optional), alt (optional text).",
+        "Attach a PNG, JPEG, GIF or WebP image (10 MB at most; check the size first, since a request over about 16 MB gets no reply at all) to an issue's description, or to one of its comments, so it shows inline in the app. Args: key, data (base64), mime (optional; must agree with the bytes), comment_id (optional), alt (optional text).",
         &["key", "data"],
     ),
     (
@@ -54,7 +54,7 @@ pub fn guide() -> Value {
         "finding": "list_issues filters by project, status, not_status, open, priority and label; search_issues is full text; get_issue reads one issue with its comments.",
         "keys": "Issue keys use the workspace prefix (workspace_status shows it), such as MIT-123; another prefix is an error.",
         "priorities": "1 Urgent, 2 High, 3 Medium, 4 Low, 0 None.",
-        "undo": "Each tool call is one undoable step; undo reverses the newest.",
+        "undo": "Each tool call is one undoable step; undo reverses the newest AI step (yours, another agent's or the CLI's), never the owner's work in the app.",
         "everything_else": "api_list, api_describe and api_call reach every app operation, with ids.",
         "examples": [
             {"tool": "list_issues", "args": {"project": "Cairn", "label": "For AI", "open": true}},

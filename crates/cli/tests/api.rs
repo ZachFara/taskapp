@@ -113,7 +113,7 @@ fn generic_destructive_property_operations_still_require_a_snapshot() {
             "call",
             "properties_delete_def",
             "--args",
-            r#"{"key":"note"}"#,
+            r#"{"key":"note","yes":true}"#,
         ],
     );
     assert!(!out.status.success());

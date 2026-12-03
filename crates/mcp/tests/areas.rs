@@ -210,3 +210,95 @@ fn planning_tools_read_and_write() {
         r[19]
     );
 }
+
+#[test]
+fn undo_takes_back_the_ais_step_not_the_owners_newer_one() {
+    use taskapp_core::{ChangeSource, Db, IssuePatch, history, issues};
+    let d = tempfile::tempdir().expect("tempdir");
+    let db = d.path().join("t.db");
+    session(
+        &db,
+        &[
+            ("create_issue", json!({"title":"one"})),
+            (
+                "update_issue",
+                json!({"key":"ABC-1","patch":{"title":"AI renamed"}}),
+            ),
+        ],
+    );
+    let rt = tokio::runtime::Runtime::new().expect("runtime");
+    rt.block_on(async {
+        let db = Db::open(&db).await.expect("open");
+        let id = issues::get_by_key(&db, "ABC-1").await.expect("issue").id;
+        let patch = IssuePatch {
+            description: Some("owner notes".into()),
+            ..IssuePatch::default()
+        };
+        history::step(
+            "Owner edits",
+            issues::update(&db, id, patch, ChangeSource::Ui),
+        )
+        .await
+        .expect("owner step");
+    });
+    let r = session(
+        &db,
+        &[("undo", json!({})), ("get_issue", json!({"key":"ABC-1"}))],
+    );
+    let issue = &ok(&r, 1)["issue"];
+    assert_eq!(issue["title"], "one", "the AI's rename is undone");
+    assert_eq!(
+        issue["description"], "owner notes",
+        "the owner's edit stays"
+    );
+}
+
+#[test]
+fn api_call_leaves_the_owners_marker_asks_yes_to_delete_and_backs_up_only_home() {
+    let elsewhere = tempfile::tempdir().expect("tempdir");
+    let away = elsewhere.path().to_string_lossy().into_owned();
+    let r = run(&[
+        ("create_issue", json!({"title":"one"})),
+        (
+            "api_call",
+            json!({"name":"history_mark_seen","args":{"at":"2099-01-01T00:00:00Z"}}),
+        ),
+        (
+            "api_call",
+            json!({"name":"issues_delete","args":{"ids":[1]}}),
+        ),
+        (
+            "api_call",
+            json!({"name":"issues_delete","args":{"ids":[1],"yes":true}}),
+        ),
+        (
+            "api_call",
+            json!({"name":"backup_snapshot","args":{"dir":away,"reason":"x"}}),
+        ),
+        (
+            "api_call",
+            json!({"name":"backup_snapshot","args":{"reason":"x"}}),
+        ),
+        (
+            "api_call",
+            json!({"name":"settings_get","args":{"key":"timezone"}}),
+        ),
+    ]);
+    let seen = r[1].as_ref().expect_err("owner's marker");
+    assert!(seen.contains("owner"), "{seen}");
+    let no_yes = r[2].as_ref().expect_err("needs yes");
+    assert!(no_yes.contains("yes"), "{no_yes}");
+    assert_eq!(ok(&r, 3), &json!(1));
+    assert!(r[4].is_err(), "another directory: {:?}", r[4]);
+    assert_eq!(
+        std::fs::read_dir(elsewhere.path()).expect("dir").count(),
+        0,
+        "nothing written elsewhere"
+    );
+    assert!(
+        ok(&r, 5).as_str().is_some_and(|p| p.ends_with("-x.db")),
+        "{:?}",
+        r[5]
+    );
+    assert!(r[6].is_ok(), "settings stay reachable");
+}

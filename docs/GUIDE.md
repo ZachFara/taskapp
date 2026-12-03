@@ -218,11 +218,11 @@ is on. Restore with the archive button in the issue page header (or undo).
 
 ## Undo and redo
 
-Every change can be undone, whoever made it: `mod+z` or `u` undoes the newest step, `mod+shift+z` redoes. One CLI or
-MCP call is one step. After a change a toast offers Undo. Toasts stack (at most three) and each leaves six seconds after it appeared. The
+Every change can be undone: in the app `mod+z` or `u` undoes your newest step, `mod+shift+z` redoes; AI's steps are
+taken back from Since you looked. One CLI or MCP call is one step. After a change a toast offers Undo. Toasts stack (at most three) and each leaves six seconds after it appeared. The
 toast "Nothing to undo" shows when the stack is empty.
 Undo refuses when something changed since. Inside a text field `mod+z` is the field's own undo. CLI: `taskapp undo`,
-`taskapp redo`; MCP: `undo`, `redo`, `undo_status`. An import is one step ("Undo import" button after it).
+`taskapp redo`; MCP: `undo`, `redo`, `undo_status`; these walk back AI steps only (CLI and agents), never the owner's. An import is one step ("Undo import" button after it).
 
 ## Archive and deleting issues
 
