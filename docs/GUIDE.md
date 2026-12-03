@@ -1248,10 +1248,19 @@ Calendar sign-in/listing, Reminders listing, immediate sync or export actions. T
 ## MCP tools reference
 
 Server `taskapp-mcp` over stdio (`taskapp-mcp [--db <path>]`). Writes use source Agent, or Migration when a call passes
-`migration: true`. Unknown argument names are refused. Only `import_linear_plan` uses the network. 54 tools:
+`migration: true`. Unknown argument names are refused. Only `import_linear_plan` uses the network. Every argument that
+names a status, project, cycle, label, milestone or property takes its id or its exact name (any case); an unknown name
+is an error listing the close ones. An issue key with another prefix than the workspace's is an error. Install with
+`scripts/install-mcp.sh`.
 
 | Tool | What it does (key arguments) |
 |---|---|
+| `guide` | The owner's conventions (labels, statuses, check similar before filing). |
+| `list_issues` | Like `taskapp issue list`: `project`, `status`, `not_status`, `priority`, `label` (names, lists or comma text), `open`, `sort` (created, updated), `limit`. Short rows. |
+| `similar_issues` | Open look-alikes before filing. `text`, `project`, `limit` (5). |
+| `api_list` / `api_describe` / `api_call` | Every app operation, as `taskapp api`. `name`, `args` (ids). One undoable step. |
+| `attach_image` | Base64 PNG, JPEG, GIF or WebP (10 MB) into an issue's description or a comment. `key`, `data`, `mime`, `comment_id`, `alt`. |
+| `get_project` | A project with milestones and its description's images. `id` (id, name or slug). |
 | `search_issues` | Full-text search. `text`, `limit` (20). |
 | `query_view` | Run a view. `def` (a ViewDef) or `view_id`. |
 | `get_issue` | One issue with relations, comments, children. `key`. |

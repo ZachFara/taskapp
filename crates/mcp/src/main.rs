@@ -1,5 +1,8 @@
 //! MCP server over stdio. Reads and writes the task database; the only tool that reaches the network is `import_linear_plan`.
 
+mod find;
+mod names;
+mod reach;
 mod tools;
 
 use std::path::PathBuf;
@@ -20,7 +23,7 @@ use tools::Server;
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(
-            "Cairn: reads and writes the local task database. The only tool that reaches the network is import_linear_plan, which reads Linear with this server's LINEAR_API_KEY; every other tool is local.",
+            "Cairn, the owner's task app: reads and writes the local task database. Tools take names (any case) or ids for statuses, projects, cycles, labels, milestones and properties. Before filing, call similar_issues; if an open issue matches, update or comment on it instead. Every issue you file gets the label By AI (and For AI when AI should do it). Find work with list_issues; read one with get_issue. Each call is one undoable step. The guide tool has the owner's conventions; api_list, api_describe and api_call reach every other app operation. The only tool that reaches the network is import_linear_plan, which reads Linear with this server's LINEAR_API_KEY.",
         )
     }
 
@@ -42,7 +45,7 @@ impl ServerHandler for Server {
         let result = match self.call(&request.name, args).await {
             Ok(v) => {
                 let mut blocks = vec![ContentBlock::text(v.to_string())];
-                if request.name == "get_issue" {
+                if matches!(request.name.as_ref(), "get_issue" | "get_project") {
                     for img in self.images(&v).await {
                         blocks.push(ContentBlock::image(STANDARD.encode(img.bytes), img.mime));
                     }

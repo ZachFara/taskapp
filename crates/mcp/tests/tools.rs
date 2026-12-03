@@ -65,6 +65,14 @@ const TOOL_NAMES: &[&str] = &[
     "set_points",
     "insights_progress",
     "insights_velocity",
+    "list_issues",
+    "similar_issues",
+    "guide",
+    "api_list",
+    "api_describe",
+    "api_call",
+    "attach_image",
+    "get_project",
 ];
 
 /// Runs one server session, sending each call only after the previous reply (the server handles
