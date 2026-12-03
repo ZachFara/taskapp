@@ -6,6 +6,7 @@ defineCommand({
   label: 'Rate the cycle…',
   icon: 'star',
   group: 'Cycle',
+  when: (ctx) => ctx.route === '/cycles', // the retrospective lives on the Cycles page
   noShortcutReason: 'reached from the command menu and the retrospective rating',
   keywords: ['retrospective', 'rating', 'how it went'],
   page: (ctx) => ({
