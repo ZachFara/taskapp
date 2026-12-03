@@ -47,9 +47,9 @@ export function summary(r: SinceReport, inbox: Set<number>, tz = 'UTC') {
   const createdSet = new Set(created);
   const changed = new Set(r.steps.flatMap((s) => s.changed).filter((i) => !createdSet.has(i)));
   const comments = r.steps.reduce((k, s) => k + s.commented.length, 0);
-  const projects = new Set(r.issues.filter((i) => createdSet.has(i.id)).map((i) => i.project_id)).size;
+  const projects = new Set(r.issues.filter((i) => createdSet.has(i.id) && i.project_id !== null).map((i) => i.project_id)).size;
   const parts = [
-    ...(created.length ? [`filed ${n(created.length, 'issue')} in ${n(projects, 'project')}`] : []),
+    ...(created.length ? [`filed ${n(created.length, 'issue')}${projects ? ` in ${n(projects, 'project')}` : ''}`] : []),
     ...(changed.size ? [`changed ${n(changed.size, 'issue')}`] : []),
     ...(comments ? [`left ${n(comments, 'comment')}`] : []),
   ];

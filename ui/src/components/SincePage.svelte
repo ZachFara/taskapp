@@ -201,7 +201,7 @@
             </div>
             <div class="ticks"><span>{timeText(report.since, tz)}</span><span>now</span></div>
           </div>
-          <p class="note">Every row opens the issue. Revert undoes one batch, the same as ⌘Z right after it happened.</p>
+          <p class="note">Every row opens the issue. Revert takes one batch out; ⌘Z only walks back your own steps.</p>
         </aside>
       </div>
     {/if}
