@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { api } from '../../lib/api';
   import type { Project } from '../../lib/bindings';
   import Button from '../../ui/Button.svelte';
@@ -118,7 +119,7 @@
     {#snippet trigger(props)}
       <button {...props} type="button" class="date" class:unset={!project[field]} aria-label={label}>{humanDate(project[field], new Date(), empty)}</button>
     {/snippet}
-    <TextInput label="{label} value" type="date" value={project[field] ?? ''} oninput={(e) => saveDate(field, (e.currentTarget as HTMLInputElement).value)} />
+    <span style="display: contents" use:dateCommit={(v) => saveDate(field, v)}><TextInput label="{label} value" type="date" value={project[field] ?? ''} /></span>
   </Popover>
 {/snippet}
 

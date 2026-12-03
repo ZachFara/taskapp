@@ -99,6 +99,7 @@
     if (a === 'view') return [parent('Views'), { label: views.find((v) => String(v.id) === b)?.name ?? b }];
     if (a === 'project') return [parent('Projects'), { label: projects.find((p) => p.slug === b)?.name ?? b }];
     if (a === 'issue') return [{ label: 'Issues' }, { label: b }];
+    if (a === 'focus') return [{ label: 'Focus' }, { label: b }];
     if (a === 'event') return [parent('Events')]; // the page heading names it
     const top = LABELS[a] ?? a;
     return b ? [parent(top), { label: b[0].toUpperCase() + b.slice(1).replace(/-/g, ' ') }] : [{ label: top }];
