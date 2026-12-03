@@ -355,8 +355,9 @@ fn points_and_progress_tools() {
         Some(1)
     );
     assert_eq!(
+        // Weeks before the first issue are dropped.
         r[5].as_ref().expect("velocity").as_array().map(Vec::len),
-        Some(2)
+        Some(1)
     );
     assert_eq!(r[6].as_ref().expect("cleared")["points"], Value::Null);
 }
