@@ -2,17 +2,17 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use crate::{find, names, reach};
+use crate::{everyday, find, names, planning, reach};
 use chrono::{DateTime, NaiveDate, Utc};
 use rmcp::model::Tool;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 use taskapp_core::{
     AttachmentData, AttachmentId, ChangeSource, Db, EventInput, Issue, IssuePatch, NewIssue,
-    PinKind, Project, PropertyDef, PropertyKind, Relation, RelationKind, SelectOption,
-    StatusCategory, TemplateInput, ViewDef, attachments, backup, comments, cycles, events, history,
-    import, insights, issues, labels, pins, project_statuses, projects, properties, relations,
-    search, statuses, templates, undo, view_templates, views, workspace,
+    Project, PropertyDef, PropertyKind, Relation, RelationKind, SelectOption, StatusCategory,
+    TemplateInput, ViewDef, attachments, backup, comments, cycles, events, history, import,
+    insights, issues, labels, pins, project_statuses, projects, properties, relations, search,
+    statuses, templates, undo, view_templates, views, workspace,
 };
 
 pub(crate) type Res<T> = Result<T, String>;
@@ -145,12 +145,6 @@ const TOOLS: &[Row] = &[
     ),
     ("list_pins", "List pinned items.", &[]),
     (
-        "pin",
-        "Pin something. Args: kind (Issue, Project, View, Cycle, Note, Url), target, title (optional).",
-        &["kind", "target"],
-    ),
-    ("unpin", "Remove a pin. Args: id.", &["id"]),
-    (
         "update_project",
         "Change a project, including doc_link. Args: id plus any of name, description, doc_link, start_date, target_date (null clears), status_id, priority (0 none, 1 urgent, 2 high, 3 medium, 4 low), label_ids (the full list), properties (the full map of custom values).",
         &["id"],
@@ -261,7 +255,13 @@ const TOOLS: &[Row] = &[
 ];
 
 /// Every area's table. A new area is a file with its own `TOOLS`, `ARGS` and `call`, listed here and in `route`.
-const AREAS: &[&[Row]] = &[TOOLS, find::TOOLS, reach::TOOLS];
+const AREAS: &[&[Row]] = &[
+    TOOLS,
+    find::TOOLS,
+    reach::TOOLS,
+    everyday::TOOLS,
+    planning::TOOLS,
+];
 
 fn row(name: &str) -> Option<&'static Row> {
     AREAS.iter().flat_map(|t| t.iter()).find(|t| t.0 == name)
@@ -358,9 +358,15 @@ fn unknown_arg<'a>(name: &str, args: &'a Value) -> Option<&'a str> {
     args.as_object()?
         .keys()
         .find(|k| {
-            ![ARG_NAMES, find::ARGS, reach::ARGS]
-                .concat()
-                .contains(&k.as_str())
+            ![
+                ARG_NAMES,
+                find::ARGS,
+                reach::ARGS,
+                everyday::ARGS,
+                planning::ARGS,
+            ]
+            .concat()
+            .contains(&k.as_str())
         })
         .map(String::as_str)
 }
@@ -440,6 +446,10 @@ impl Server {
             find::call(self, name, args).await
         } else if in_area(reach::TOOLS, name) {
             reach::call(self, name, args).await
+        } else if in_area(everyday::TOOLS, name) {
+            everyday::call(self, name, args).await
+        } else if in_area(planning::TOOLS, name) {
+            planning::call(self, name, args).await
         } else {
             self.route(name, args).await
         }
@@ -499,7 +509,7 @@ impl Server {
         ok(&done.map_err(|e| ce(&e))?)
     }
 
-    async fn snapshot(&self, reason: &str) -> Res<()> {
+    pub(crate) async fn snapshot(&self, reason: &str) -> Res<()> {
         let done = backup::snapshot(&self.db, &self.backup_dir, reason).await;
         done.map(|_| ()).map_err(|e| ce(&e))
     }
@@ -590,17 +600,6 @@ impl Server {
             return Err("invalid: comment body is empty".into());
         }
         let made = comments::add_comment(&self.db, issue.id, &body, at, src(a)).await;
-        ok(&made.map_err(|e| ce(&e))?)
-    }
-
-    async fn pin(&self, a: &Value, s: ChangeSource) -> Res<Value> {
-        let (kind, target) = (arg::<PinKind>(a, "kind")?, arg::<String>(a, "target")?);
-        if matches!(kind, PinKind::Issue) {
-            issues::get_by_key(&self.db, &target)
-                .await
-                .map_err(|e| ce(&e))?;
-        }
-        let made = pins::pin_as(&self.db, s, kind, &target, opt(a, "title")?).await;
         ok(&made.map_err(|e| ce(&e))?)
     }
 
@@ -909,14 +908,7 @@ impl Server {
                     .await
                     .map_err(|e| ce(&e))?)
             }
-            "list_pins" => ok(&pins::list_resolved(db).await.map_err(|e| ce(&e))?),
-            "pin" => self.pin(a, s).await,
-            _ => {
-                pins::unpin_as(db, s, arg(a, "id")?)
-                    .await
-                    .map_err(|e| ce(&e))?;
-                Ok(json!({ "ok": true }))
-            }
+            _ => ok(&pins::list_resolved(db).await.map_err(|e| ce(&e))?),
         }
     }
 

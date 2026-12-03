@@ -1,7 +1,9 @@
 //! MCP server over stdio. Reads and writes the task database; the only tool that reaches the network is `import_linear_plan`.
 
+mod everyday;
 mod find;
 mod names;
+mod planning;
 mod reach;
 mod tools;
 
