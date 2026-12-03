@@ -15,7 +15,8 @@
   import SectionHeading from './SectionHeading.svelte';
 
   let { issue, act, rev }: { issue: Issue; act: (p: Promise<unknown>) => void; rev: number } = $props();
-  let lines = $state<Line[]>([]);
+  type Read = Parameters<typeof timeline>;
+  let read = $state<{ changes: Read[0]; comments: Read[1]; sources: Read[2]; keys: Read[4] } | null>(null);
   let ctx = $state(emptyCtx);
   let collapsed = $state(false);
   let who = $state('all');
@@ -41,9 +42,11 @@
       }
       const keys = new Map(await Promise.all([...others].map(async (o) => [o, await api.issues.get(o).then((i) => i.key, () => `#${o}`)] as const)));
       // A slower, older read must not overwrite a newer one.
-      if (mine === latest) lines = timeline(changes, comments, sources, ctx, keys);
+      if (mine === latest) read = { changes, comments, sources, keys };
     })();
   });
+  // Derived from ctx too, so the names fill in whichever of the reads finishes last.
+  const lines = $derived<Line[]>(read ? timeline(read.changes, read.comments, read.sources, ctx, read.keys) : []);
   const shown = $derived(lines.filter((l) => who === 'all' || l.who === who));
 </script>
 

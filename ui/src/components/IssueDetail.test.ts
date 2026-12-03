@@ -250,6 +250,20 @@ describe('IssueDetail', () => {
     expect(q('[role=alert]').textContent).toContain('disk full');
   });
 
+  it('activity_names_statuses_when_the_workspace_lookup_is_slower_than_the_history', async () => {
+    let slow = false;
+    const i = await open({}, {}, (a) => ({ ...a, statuses: { ...a.statuses, list: async () => { const r = await a.statuses.list(); if (slow) await settle(150); return r; } } }));
+    const done = (await api.statuses.list()).find((s) => s.category === 'Completed')!;
+    await api.issues.update(i.id, { status_id: done.id });
+    unmount(app!);
+    slow = true;
+    app = mount(IssueDetail, { target: document.body, props: { params: { key: i.key } } });
+    await settle(400);
+    const text = q('[aria-label=Activity] ol').textContent!;
+    expect(text).toContain(done.name);
+    expect(text).not.toContain('a deleted');
+  });
+
   it('activity_filters_by_author', async () => {
     const i = await open();
     await api.issues.update(i.id, { priority: 2 });
