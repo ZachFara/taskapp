@@ -169,10 +169,20 @@ describe('mock workspace and quick add', () => {
   });
 
   it('quick_add_plus_is_project_hash_and_at_are_labels', async () => {
-    const parsed = await createMockApi(fixtures, 'UTC').issues.parseQuickadd('tidy desk +home #chores @errands');
+    const parsed = await createMockApi(fixtures, 'UTC').issues.parseQuickadd('tidy desk +home #bug @ops');
     expect(parsed.title).toBe('tidy desk');
     expect(parsed.project_slug).toBe('home');
-    expect(parsed.label_names).toEqual(['chores', 'errands']);
+    expect(parsed.label_names).toEqual(['bug', 'ops']);
+  });
+});
+
+describe('mock quick add keeps words in place', () => {
+  it('a_bare_date_counts_only_at_the_end_and_unknown_labels_stay', async () => {
+    const mock = createMockApi(fixtures, 'UTC');
+    expect((await mock.issues.parseQuickadd('call mom sun')).title).toBe('call mom');
+    const mid = await mock.issues.parseQuickadd('Write dec 3 report');
+    expect([mid.title, mid.due]).toEqual(['Write dec 3 report', null]);
+    expect((await mock.issues.parseQuickadd('email @nobody about #123 now')).title).toBe('email @nobody about #123 now');
   });
 });
 

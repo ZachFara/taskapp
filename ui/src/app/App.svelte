@@ -150,7 +150,8 @@
   // Registry commands that open a root surface announce themselves as window events.
   $effect(() => {
     const on: [string, (e: Event) => void][] = [
-      ['command:palette.open', (e) => ((palettePage = (e as CustomEvent<{ page?: string } | null>).detail?.page), (paletteIssues = false), (overlay = 'palette'))],
+      // Quick add owns its typed text: the menu would replace it and lose the draft.
+      ['command:palette.open', (e) => overlay !== 'quickadd' && ((palettePage = (e as CustomEvent<{ page?: string } | null>).detail?.page), (paletteIssues = false), (overlay = 'palette'))],
       ['command:nav.search', () => ((palettePage = undefined), (paletteIssues = true), (overlay = 'palette'))],
       ['command:issue.create', (e) => openQuickAdd((e as CustomEvent<{ defaults?: IssueDefaults } | null>).detail?.defaults ?? null)],
       ['command:view.refresh', () => {
