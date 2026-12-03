@@ -185,9 +185,12 @@ issue has items (the Checklist field, on by default). `taskapp issue get` report
   project first). Click one to open it, or use its Mark duplicate action: this issue gets status Duplicate and a
   duplicate relation to that one, as a single undo step. Needs a status called Duplicate. The command menu and the
   right-click menu have "Mark as duplicate of…": similar issues are listed first, then every other issue.
-- **Comments.** Markdown. Panel "Comments" section: type and press the Comment button. CLI `comment add`; MCP `add_comment`.
-- **History.** The panel's History section lists every change with its source (UI, Agent, Cli, import, Undo, ...).
-  CLI `history <key>`; MCP `get_history`.
+- **Activity.** The issue's Activity section is one timeline of changes and comments, newest first: who did it (You for
+  the app, AI for the CLI and MCP, Imported), a sentence ("You moved it from Inbox to Backlog"), and the time in the
+  workspace zone ("8 min ago", "Dec 1, 10:12 PM"; hover for seconds). Changes made in one step share a line. All / You /
+  AI filters it; the newest 10 show, then Show older. CLI `history <key>`; MCP `get_history`.
+- **Comments.** Markdown, in the box under Activity: Comment or ⌘Enter sends; a failed save keeps the text.
+  CLI `comment add`; MCP `add_comment`.
 
 ### Archive
 
