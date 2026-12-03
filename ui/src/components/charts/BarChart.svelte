@@ -24,8 +24,10 @@
   const base = $derived(h - box.bottom);
   const slot = $derived((w - box.left - box.right) / Math.max(1, bars.length));
   const bw = $derived(Math.min(40, slot * 0.6));
-  // A label needs about 36 px; with narrower bars only every nth period gets one, so dates do not run together.
-  const every = $derived(Math.max(1, Math.ceil(36 / slot)));
+  // "Week of Oct 12" is just "Oct 12" on the axis (the table and the screen reader keep the full label).
+  const short = (l: string) => l.replace(/^Week of /, '');
+  // A label needs about 6.5 px a character; with narrower slots only every nth period gets one, so labels do not run together.
+  const every = $derived(Math.max(1, Math.ceil((Math.max(0, ...bars.map((b) => short(b.label).length)) * 6.5 + 8) / slot)));
   const s = $derived(scales(2, top, box));
   const avg = $derived(bars.length > 1 ? bars.reduce((a, b) => a + b.value, 0) / bars.length : null);
   const text = $derived(`${title}: ${bars.map((b) => `${b.label} ${format(b.value)}`).join(', ')} ${unit}.`);
@@ -45,7 +47,7 @@
         <rect class="bar" class:latest={i === bars.length - 1} {x} y={s.y(b.value)} width={bw} height={base - s.y(b.value)} />
         <!-- Only non-zero bars are labelled, so empty days do not read as a row of 0s (the axis and table still show them). -->
         {#if b.value !== 0}<text class="val" x={x + bw / 2} y={s.y(b.value) - 4} text-anchor="middle">{format(b.value)}</text>{/if}
-        {#if i % every === 0}<text class="tick" x={x + bw / 2} y={h - 5} text-anchor="middle">{b.label}</text>{/if}
+        {#if i % every === 0}<text class="tick" x={x + bw / 2} y={h - 5} text-anchor="middle">{short(b.label)}</text>{/if}
       {/each}
       {#if avg !== null}
         <line class="avg" x1={box.left} x2={w - box.right} y1={s.y(avg)} y2={s.y(avg)} />

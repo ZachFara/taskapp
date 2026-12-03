@@ -24,6 +24,16 @@ const days: Day[] = [
   { date: '2026-11-05', scope: 14, started: 12, completed: 9 },
 ];
 
+describe('BarChart axis labels', () => {
+  it('drops "Week of" and thins the labels so eight weeks do not run together', async () => {
+    const bars = Array.from({ length: 8 }, (_, i) => ({ label: `Week of Oct ${12 + i}`, value: i }));
+    await show(BarChart, { bars, unit: 'points', title: 'Completed per period' });
+    const labels = [...document.querySelectorAll('svg text.tick')].map((t) => t.textContent).filter((t) => t?.startsWith('Oct'));
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.every((t) => !t!.includes('Week'))).toBe(true);
+  });
+});
+
 describe('ProgressChart', () => {
   it('describes itself as an image with the text summary', async () => {
     await show(ProgressChart, { days, measure: 'points', unit: 'points' });

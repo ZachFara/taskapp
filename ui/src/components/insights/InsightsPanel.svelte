@@ -3,6 +3,7 @@
   import BarChart from '../charts/BarChart.svelte';
   import ProgressChart from '../charts/ProgressChart.svelte';
   import type { Day, Step } from '../charts/geometry';
+  import Button from '../../ui/Button.svelte';
   import IconButton from '../../ui/IconButton.svelte';
   import Select from '../../ui/Select.svelte';
   import { loadConfig, saveConfig, type Config } from './config';
@@ -75,6 +76,8 @@
     return live.at(-1) ?? days?.at(-1) ?? null;
   });
   const pct = $derived(last && last.scope ? Math.round((last.completed / last.scope) * 100) : 0);
+  // Nothing in scope in points or time while the issues exist: they are not estimated, which is not the same as no progress.
+  const unestimated = $derived(m !== 'count' && days !== null && days.length > 0 && days.every((d) => d.scope === 0));
   const bars = $derived(periods.map((p) => ({ label: p.label, value: p.completed })));
 
   // Dragging the left edge resizes, as the issue panel does (pointer only, no key binding there either); the width lasts for the session.
@@ -103,6 +106,9 @@
     </div>
   {/if}
 
+  {#if unestimated}
+    <p class="none">These issues have no {m === 'points' ? 'points' : 'time estimates'} yet. <Button onclick={() => change({ measure: 'count' })}>Show issues</Button></p>
+  {:else}
   {#if last}
     <dl class="headline" data-headline>
       {#each [[fmt(last.scope), 'Scope'], [fmt(last.started), 'Started'], [fmt(last.completed), 'Completed'], [`${pct}%`, 'Done']] as [n, label] (label)}
@@ -125,6 +131,7 @@
       <BarChart {bars} unit={unitOf(m)} title="Completed per period" format={fmt} />
     </section>
   {/if}
+  {/if}
 </aside>
 
 <style>
@@ -139,4 +146,5 @@
   dd { margin: 0; font-size: var(--fs-title); font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   dt { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .chart { min-width: 0; }
+  .none { margin: 0; color: var(--muted); font-size: var(--fs-sm); display: grid; gap: var(--s-4); justify-items: start; }
 </style>

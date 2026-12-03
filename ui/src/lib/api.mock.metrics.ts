@@ -257,7 +257,9 @@ export function forecast(q: ForecastQuery, filtered: Issue[], inp: Inputs, fail:
     if (f.done !== null && f.done <= inp.today && age < WINDOW) perDay[age]++;
   }
   const completions = perDay.reduce((a, b) => a + b, 0);
-  const open = all.filter((f) => (q.cycle === null || f.issue.cycle_id === q.cycle) && ['Backlog', 'Unstarted', 'Started'].includes(at(f, inp.today)?.[0] ?? '')).length;
+  // Someday work is not planned, so it is not open work.
+  const someday = inp.statuses.find((x) => x.name === 'Someday')?.id;
+  const open = all.filter((f) => f.issue.status_id !== someday && (q.cycle === null || f.issue.cycle_id === q.cycle) && ['Backlog', 'Unstarted', 'Started'].includes(at(f, inp.today)?.[0] ?? '')).length;
   const enough = completions >= 10;
   const runs: number[] = [];
   if (enough && open > 0) {

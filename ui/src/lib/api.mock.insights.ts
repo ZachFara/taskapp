@@ -108,16 +108,18 @@ export function series(tls: Timeline[], measure: Measure, from: string, to: stri
   return { days, ...(exact && !long ? { steps: steps(exact, tz, from, to) } : {}), measure, from, to };
 }
 
-/** Weeks start on Monday. Spans are cycles that have started (last `n`), else the last `n` weeks. */
+/** Spans are cycles that have started (last `n`), else the last `n` weeks. */
 export function velocity(tls: Timeline[], spans: { start: string; end: string; label: string }[]): VelocityPeriod[] {
   return spans.map(({ start, end, label }) => ({ start, end, label, completed: Math.max(0, totals(tls, end)[2] - totals(tls, addDays(start, -1))[2]) }));
 }
 
-export function weekSpans(today: string, n: number) {
-  const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+/** Weeks before the scope's first issue are left out, as in the engine. */
+export function weekSpans(today: string, n: number, monday: boolean, tls: Timeline[]) {
+  const first = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + (monday ? 6 : 0)) % 7));
+  const born = tls.length ? tls.map((t) => t.created.slice(0, 10)).sort()[0] : '';
   return Array.from({ length: n }, (_, k) => {
-    const start = addDays(monday, -7 * (n - 1 - k));
+    const start = addDays(first, -7 * (n - 1 - k));
     const [, m, d] = start.split('-').map(Number);
     return { start, end: addDays(start, 6), label: `Week of ${MONTHS[m - 1]} ${d}` };
-  });
+  }).filter((w) => w.end >= born);
 }

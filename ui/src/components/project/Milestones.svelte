@@ -20,8 +20,10 @@
   let date = $state('');
 
   const doneIds = $derived(new Set(statuses.filter((s) => s.category === 'Completed').map((s) => s.id)));
+  const canceledIds = $derived(new Set(statuses.filter((s) => s.category === 'Canceled').map((s) => s.id)));
   const count = (m: Milestone) => {
-    const mine = issues.filter((i) => i.milestone_id === m.id);
+    // Canceled (and Duplicate) issues are left out of the total, as in the header and Insights.
+    const mine = issues.filter((i) => i.milestone_id === m.id && !canceledIds.has(i.status_id));
     return { done: mine.filter((i) => doneIds.has(i.status_id)).length, total: mine.length };
   };
 

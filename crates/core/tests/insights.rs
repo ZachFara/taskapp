@@ -370,6 +370,7 @@ async fn default_project_range_is_its_dates_else_first_to_last_activity() -> R {
 #[tokio::test]
 async fn velocity_per_week_when_there_are_no_cycles() -> R {
     let w = world().await?;
+    settings::set(&w.db, "week_start", &"monday").await?;
     let a = w.issue(1, Some(3.0), None).await?;
     let b = w.issue(1, Some(5.0), None).await?;
     // 2026-01-05 is a Monday: a finishes in the week of Jan 5, b in the week of Jan 12.
@@ -562,5 +563,29 @@ async fn step_times_follow_the_clock_across_a_spring_forward() -> R {
     let done: Vec<_> = s.steps.iter().filter(|p| p.completed > 0.5).collect();
     assert_eq!((done[0].date, done[0].hour), (march(8), 5.0));
     assert_eq!(s.days[1].completed, 1.0);
+    Ok(())
+}
+
+async fn weeks(w: &World) -> Result<Vec<(NaiveDate, f64)>, taskapp_core::Error> {
+    let v = insights::velocity_on(
+        &w.db,
+        ProgressScope::Project(w.project),
+        Measure::Points,
+        8,
+        d(16),
+    )
+    .await?;
+    Ok(v.into_iter().map(|p| (p.start, p.completed)).collect())
+}
+
+#[tokio::test]
+async fn weeks_follow_the_week_start_setting_and_skip_weeks_before_the_first_issue() -> R {
+    let w = world().await?;
+    let a = w.issue(7, Some(3.0), None).await?;
+    w.status(a, DONE, noon(8)).await?;
+    // Unset means Sunday: Jan 16 is in the week from Jan 11; the issue (Jan 7) is in the week from Jan 4.
+    assert_eq!(weeks(&w).await?, [(d(4), 3.0), (d(11), 0.0)]);
+    settings::set(&w.db, "week_start", &"monday").await?;
+    assert_eq!(weeks(&w).await?, [(d(5), 3.0), (d(12), 0.0)]);
     Ok(())
 }
