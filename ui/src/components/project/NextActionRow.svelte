@@ -11,6 +11,7 @@
   let current = $state<Issue | null>(null);
   let stuck = $state(false);
   let open = $state<Issue[]>([]);
+  let nextIds = $state<number[]>([]);
 
   async function load() {
     const [all, rows, statuses] = await Promise.all([
@@ -20,7 +21,9 @@
     ]);
     const mine = all.find((r) => r.project.id === project.id);
     [current, stuck] = [mine?.issue ?? null, mine?.stuck ?? false];
-    open = rows.filter((i) => !['Completed', 'Canceled'].includes(statuses.find((s) => s.id === i.status_id)?.category ?? ''));
+    const cat = (i: Issue) => statuses.find((s) => s.id === i.status_id);
+    open = rows.filter((i) => !['Completed', 'Canceled'].includes(cat(i)?.category ?? ''));
+    nextIds = open.filter((i) => cat(i)?.name === 'Next').map((i) => i.id);
   }
   $effect(() => {
     void project.id;
@@ -38,10 +41,11 @@
 {#if isOn('next_actions')}
   <PropertyRow id="next" name="Next action" cmd="project.next" bind:openRow>
     {#snippet value()}
-      {#if current}{current.key} {current.title}{:else}<span class="none">None</span>{#if stuck}<Pill color="red">Stuck</Pill>{/if}{/if}
+      {#if current}{current.key} {current.title}{:else}<span class="none">None</span>{#if stuck}<Pill color="red">Stuck</Pill>
+        <span class="none">{nextIds.length ? `${nextIds.length} in Next, none chosen: pick one` : 'no issue in Next yet'}</span>{/if}{/if}
     {/snippet}
     {#snippet editor()}
-      <OptionList label="Next action" value={current?.id ?? null} options={open.map((i) => ({ id: i.id, name: `${i.key} ${i.title}` }))} none="No next action" onpick={pick} />
+      <OptionList label="Next action" value={current?.id ?? null} options={[...open].sort((a, b) => +nextIds.includes(b.id) - +nextIds.includes(a.id)).map((i) => ({ id: i.id, name: `${i.key} ${i.title}` }))} none="No next action" onpick={pick} />
     {/snippet}
   </PropertyRow>
 {/if}
