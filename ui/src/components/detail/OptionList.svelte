@@ -11,9 +11,17 @@
     none?: string;
     lead?: Snippet<[Opt]>;
   } = $props();
+  // Arrow keys move focus between the options; Enter on a focused option is its click, which picks it.
+  function step(e: KeyboardEvent) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="option"]')];
+    const at = items.indexOf(e.target as HTMLButtonElement);
+    items[Math.min(items.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+  }
 </script>
 
-<ul class="opts" role="listbox" aria-label={label}>
+<ul class="opts" role="listbox" aria-label={label} onkeydown={step}>
   {#if none}
     <li><button type="button" role="option" aria-selected={value === null} onclick={() => onpick(null)}><span class="lead"></span>{none}</button></li>
   {/if}
