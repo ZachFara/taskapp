@@ -174,10 +174,11 @@ pub async fn call(
     let state = State {
         db,
         backup_dir,
-        tz: std::env::var("TZ")
-            .ok()
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "UTC".into()),
+        // The owner's zone, whatever the shell or agent says: "today" must match the app's.
+        tz: match settings::get::<String>(db, "timezone").await? {
+            Some(tz) => tz,
+            None => workspace::system_tz(),
+        },
     };
     SOURCE.scope(source, (op.handler)(&state, args)).await
 }

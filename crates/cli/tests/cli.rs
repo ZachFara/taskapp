@@ -1963,3 +1963,43 @@ fn issue_list_shows_dates_sorts_and_limits() {
     );
     assert!(u.as_str().is_some_and(|s| s.len() > 20), "updated: {u}");
 }
+
+#[test]
+fn quick_add_dates_follow_the_workspace_zone_not_the_shell() {
+    let (_d, db) = fresh();
+    run_json(&db, &["setup", "Mine", "ABC", "--tz", "Pacific/Kiritimati"]);
+    let today = chrono::Utc::now()
+        .with_timezone(&chrono_tz::Pacific::Kiritimati)
+        .date_naive()
+        .to_string();
+    // Pago Pago is a day behind Kiritimati all day long.
+    let in_shell = |args: &[&str]| {
+        let out = Command::cargo_bin("taskapp")
+            .expect("binary")
+            .env("TZ", "Pacific/Pago_Pago")
+            .arg("--db")
+            .arg(&db)
+            .arg("--json")
+            .args(args)
+            .output()
+            .expect("run taskapp");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice::<Value>(&out.stdout).expect("JSON")
+    };
+    assert_eq!(
+        in_shell(&["add", "probe today"])["due"]["Date"],
+        today.as_str()
+    );
+    let parsed = in_shell(&[
+        "api",
+        "call",
+        "issues_parse_quickadd",
+        "--args",
+        r#"{"input":"probe today"}"#,
+    ]);
+    assert_eq!(parsed["due"]["Date"], today.as_str());
+}

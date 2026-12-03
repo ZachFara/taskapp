@@ -49,7 +49,7 @@ enum Cmd {
     /// Create an issue from quick-add text, such as "Pay rent friday p1 +home #bills".
     Add {
         text: String,
-        /// IANA time zone for relative dates. Defaults to $TZ, then UTC.
+        /// IANA time zone for relative dates. Defaults to the workspace time zone.
         #[arg(long)]
         tz: Option<String>,
     },

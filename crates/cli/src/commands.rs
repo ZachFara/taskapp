@@ -154,10 +154,10 @@ async fn add(db: &Db, text: &str, tz: Option<&str>) -> Result<Value> {
     if text.trim().is_empty() {
         return Err(Error::Invalid("quick-add text is empty".into()));
     }
-    let zone = tz
-        .map(str::to_owned)
-        .or_else(|| std::env::var("TZ").ok().filter(|z| !z.is_empty()))
-        .unwrap_or_else(|| "UTC".to_string());
+    let zone = match tz {
+        Some(tz) => tz.to_owned(),
+        None => taskapp_core::workspace::status(db).await?.timezone,
+    };
     let parsed = chrono_tz::Tz::from_str(&zone)
         .map_err(|_| Error::Invalid(format!("unknown time zone: {zone}")))?;
     let today = Utc::now().with_timezone(&parsed).date_naive();
