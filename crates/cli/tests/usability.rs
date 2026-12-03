@@ -162,3 +162,27 @@ fn issue_search_prints_a_short_table_and_json_keeps_every_field() {
     let json = run(&db, &["issue", "search", "Findable"]);
     assert!(json[0].get("description").is_some() && json[0].get("properties").is_some());
 }
+
+#[test]
+fn a_wrong_key_prefix_and_a_misspelled_name_are_errors_that_say_what_is_right() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = dir.path().join("test.db");
+    run(&db, &["project", "create", "cairn", "Cairn"]);
+    run(&db, &["issue", "create", "Real"]);
+    let fail = |args: &[&str]| -> Value {
+        let output = Command::cargo_bin("taskapp")
+            .expect("binary")
+            .args(["--db", db.to_str().expect("path"), "--json"])
+            .args(args)
+            .output()
+            .expect("run CLI");
+        assert!(!output.status.success());
+        serde_json::from_slice(&output.stderr).expect("JSON error")
+    };
+    let error = fail(&["issue", "get", "NOPE-1"]);
+    assert_eq!(error["kind"], "NotFound");
+    let message = error["message"].as_str().expect("message");
+    assert!(message.contains("ABC-"), "{message}");
+    let error = fail(&["issue", "list", "--project", "Cairnn"]);
+    assert_eq!(error["message"], "not found: project Cairnn; close: Cairn");
+}

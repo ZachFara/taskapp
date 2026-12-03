@@ -822,6 +822,13 @@ pub async fn get_by_key(db: &Db, key: &str) -> Result<Issue> {
     }
     let number: i64 = n.parse().map_err(|_| not_found())?;
     crate::workspace::validate_key(p).map_err(|_| not_found())?;
+    // A typo in the prefix must not open the issue that happens to share the number.
+    let ours = prefix(&mut conn).await?;
+    if p != ours {
+        return Err(Error::NotFound(format!(
+            "issue {key}: issue keys here start with {ours}-, such as {ours}-{number}"
+        )));
+    }
     let id = sqlx::query_scalar!(
         r#"SELECT id AS "id!: i64" FROM issues WHERE number = ?"#,
         number
