@@ -117,7 +117,7 @@
         <div class="extra">
           <TextInput label={`Note for "${d.question}"`} placeholder="Note with your answer (optional)" bind:value={() => notes[d.id] ?? '', (v) => (notes[d.id] = v)} />
           <TextInput label={`Own answer for "${d.question}"`} placeholder="Or answer in your own words" bind:value={() => texts[d.id] ?? '', (v) => (texts[d.id] = v)} />
-          <Button icon="check" disabled={!texts[d.id]?.trim()} onclick={() => answer(d, null, texts[d.id])}>Send answer</Button>
+          <Button icon="check" disabled={!texts[d.id]?.trim()} title={texts[d.id]?.trim() ? undefined : 'Write your answer first'} onclick={() => answer(d, null, texts[d.id])}>Send answer</Button>
           <Button onclick={() => withdraw(d)}>Withdraw</Button>
         </div>
       {:else}

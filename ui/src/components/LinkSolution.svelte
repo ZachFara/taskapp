@@ -52,7 +52,7 @@
     <h3>Link the solution to {issue.key}</h3>
     <form onsubmit={(e) => { e.preventDefault(); if (url.trim()) void add(url.trim(), null); }}>
       <TextInput label="Solution URL" placeholder="Paste a PR, commit or doc URL" bind:value={url} />
-      <Button type="submit" variant="primary" disabled={!url.trim()}>Add link</Button>
+      <Button type="submit" variant="primary" disabled={!url.trim()} title={url.trim() ? undefined : 'Enter a link first'}>Add link</Button>
     </form>
     <IssuePicker selfId={issue.id} label="Or find an issue" pick={(i) => void add(`taskapp://issue/${i.key}`, i.title)} />
     {#if error}<p role="alert" class="error">{error}</p>{/if}

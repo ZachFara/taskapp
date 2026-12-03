@@ -40,7 +40,7 @@
     {/each}
     <div class="new">
       <TextArea label="New comment" images rows={3} placeholder="Leave a comment (markdown)" bind:value={draft} />
-      <Button variant="primary" disabled={!draft.trim()} onclick={() => { act(api.comments.addComment(issue.id, draft)); draft = ''; }}>Comment</Button>
+      <Button variant="primary" disabled={!draft.trim()} title={draft.trim() ? undefined : 'Write a comment first'} onclick={() => { act(api.comments.addComment(issue.id, draft)); draft = ''; }}>Comment</Button>
     </div>
   </Collapse>
 </section>

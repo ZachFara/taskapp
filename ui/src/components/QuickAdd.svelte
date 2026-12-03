@@ -404,7 +404,7 @@
       <span><Kbd keys="shift+enter" /> keep open</span>
       <span><Kbd keys="mod+enter" /> open</span>
     </span>
-    <Button variant="primary" icon="plus" onclick={() => submit('close')} disabled={!text.trim()}>Create</Button>
+    <Button variant="primary" icon="plus" onclick={() => submit('close')} disabled={!text.trim()} title={text.trim() ? undefined : 'Type a title first'}>Create</Button>
   {/snippet}
 </Dialog>
 

@@ -192,7 +192,7 @@
           <p class="note">Map one column to Title to continue.</p>
         {/if}
         <div class="actions">
-          <Button variant="primary" disabled={!canDryRun} onclick={dryRun}>Dry run</Button>
+          <Button variant="primary" disabled={!canDryRun} title={canDryRun ? undefined : missingName ? 'Name every custom property first' : 'Map a column to Title first'} onclick={dryRun}>Dry run</Button>
         </div>
       </div>
     {/if}
@@ -224,7 +224,7 @@
           <p class="note">Not imported: {plan.unmapped.join(', ')}</p>
         {/if}
         <div class="actions">
-          <Button variant="primary" disabled={count === 0} onclick={apply}>Import {plural(count, 'issue')}</Button>
+          <Button variant="primary" disabled={count === 0} title={count === 0 ? 'Nothing to import' : undefined} onclick={apply}>Import {plural(count, 'issue')}</Button>
         </div>
       </div>
     {:else if plan && !planValid}

@@ -159,7 +159,7 @@
               {#if defaultId === t.id}<Pill>Default</Pill>{/if}
             </div>
             <div class="tools">
-              <IconButton icon="star" label="Set as default" disabled={defaultId === t.id} onclick={() => makeDefault(t)} />
+              <IconButton icon="star" label="Set as default" disabled={defaultId === t.id} title={defaultId === t.id ? 'Already the default' : undefined} onclick={() => makeDefault(t)} />
               <IconButton icon="edit" label={`Rename ${t.name}`} onclick={() => openEdit(t, false)} />
               <IconButton icon="layers" label={`Edit ${t.name}`} onclick={() => openEdit(t, true)} />
               <IconButton icon="trash" label={`Delete ${t.name}`} onclick={() => ((doomedTpl = t), (confirmingTpl = true))} />
