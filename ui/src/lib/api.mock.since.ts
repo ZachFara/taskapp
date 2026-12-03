@@ -29,9 +29,9 @@ export function sinceApi(issues: () => Issue[], steps: SinceStep[], fail: (kind:
 /** Demo work by AI over the last hours, for mock mode. */
 export function demoSince(): SinceStep[] {
   const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
-  const step = (step: number, label: string, source: SinceStep['source'], h: number, s: Partial<SinceStep>): SinceStep => ({ step, label, source, at: ago(h), created: [], changed: [], commented: [], ...s });
+  const step = (step: number, label: string, source: SinceStep['source'], h: number, s: Partial<SinceStep>): SinceStep => ({ step, label, source, agent: null, at: ago(h), created: [], changed: [], commented: [], ...s });
   return [
-    step(901, 'Filed 6 issues from a plan', 'Cli', 2.5, { created: [17, 18, 19, 20, 21, 22], commented: [17, 18] }),
+    step(901, 'Filed 6 issues from a plan', 'Cli', 2.5, { agent: 'Curia', created: [17, 18, 19, 20, 21, 22], commented: [17, 18] }),
     step(902, 'Created ABC-23', 'Agent', 1.6, { created: [23] }),
     step(903, 'Updated issue', 'Cli', 1.2, { changed: [5] }),
     step(904, 'Added comment', 'Agent', 0.5, { commented: [6] }),

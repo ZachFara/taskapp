@@ -31,7 +31,7 @@
     void (async () => {
       const [changes, comments] = await Promise.all([api.history.listFor('issue', String(id)), api.comments.list(id)]);
       // shortcut: one history read per comment for its author; add the source to Comment if issues gather hundreds.
-      const sources = new Map(await Promise.all(comments.map(async (m) => [m.id, (await api.history.listFor('comment', String(m.id)))[0]?.source ?? 'Ui'] as const)));
+      const sources = new Map(await Promise.all(comments.map(async (m) => [m.id, (await api.history.listFor('comment', String(m.id)))[0] ?? { source: 'Ui' as const, agent: null }] as const)));
       const others = new Set<number>();
       for (const c of changes) {
         for (const v of [c.old_value, c.new_value] as unknown[]) {
@@ -56,7 +56,7 @@
         <li data-who={l.who}>
           <span class="avatar" aria-hidden="true">{#if l.who === 'ai'}AI{:else}<Icon name={l.who === 'you' ? 'user' : l.who === 'imported' ? 'download' : 'cairn'} size={12} />{/if}</span>
           <p class="what">
-            <b>{WHO[l.who]}</b>
+            <b>{l.name ?? WHO[l.who]}</b>
             {#each l.parts as p, i (i)}{#if typeof p === 'string'}{p}{:else if 'status' in p}<span class="chip"><StatusGlyph category={p.status.category} icon={p.status.icon} color={p.status.color} size={12} />{p.status.name}</span>{:else}<Pill color={p.label.color}>{p.label.name}</Pill>{/if}{/each}
           </p>
           <time datetime={l.at} title={dateTime(l.at, ctx.tz, { seconds: true })}>{when(l.at, ctx.tz)}</time>

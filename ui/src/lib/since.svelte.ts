@@ -34,6 +34,12 @@ export function windowText(since: string, now: Date, tz: string) {
   return `${timeText(since, tz, now)} to now, ${span}`;
 }
 
+/** Who did the steps: the AI's name when all of them gave the same one, else "AI". */
+export const whoDid = (steps: SinceStep[]) => {
+  const names = new Set(steps.map((s) => s.agent));
+  return names.size === 1 ? ([...names][0] ?? 'AI') : 'AI';
+};
+
 /** The page's one sentence: what AI did, and how many of its issues wait in the Inbox (`inbox`: ids there now). */
 export function summary(r: SinceReport, inbox: Set<number>, tz = 'UTC') {
   if (!r.steps.length) return `Nothing changed since ${timeText(r.since, tz)}.`;
@@ -49,7 +55,7 @@ export function summary(r: SinceReport, inbox: Set<number>, tz = 'UTC') {
   ];
   const waiting = needsYou(r, inbox).length;
   const ask = waiting ? ` ${waiting} landed in your Inbox and need${waiting === 1 ? 's' : ''} a decision.` : '';
-  return `AI ${parts.length ? list(parts) : 'changed settings'}.${ask}`;
+  return `${whoDid(r.steps)} ${parts.length ? list(parts) : 'changed settings'}.${ask}`;
 }
 
 /** Issues AI filed that sit in the Inbox now. */

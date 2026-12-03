@@ -90,6 +90,17 @@ describe('list honours the stored display settings', () => {
     const t = await render(ListView, { view: viewOf(def({ columns: [{ Fixed: 'CommentCount' }] })) }, 'li[data-key]');
     expect(t.querySelector('li[data-key="ABC-1"] [data-field="F:CommentCount"]')!.textContent!.trim()).toBe('0');
   });
+  it('created_by_names_the_ai_from_the_history', async () => {
+    const history = [{ id: 1, at: '2026-12-01T00:00:00Z', source: 'Cli', entity: 'issue', entity_id: '1', field: 'key', old_value: null, new_value: 'ABC-1', agent: 'Curia' }];
+    const seed = { ...fixtures, propertyDefs: [area], issues: [issue(1), issue(2)], views: [], history } as MockSeed;
+    setApi(createMockApi(seed));
+    await refreshAll();
+    const target = document.createElement('div');
+    document.body.append(target);
+    live = mount(ListView, { target, props: { view: viewOf(def({ columns: [{ Fixed: 'CreatedBy' }] })) } });
+    await vi.waitFor(() => expect(target.querySelector('li[data-key="ABC-1"] [data-field="F:CreatedBy"]')?.textContent?.trim()).toBe('Curia'), { interval: 1 });
+    expect(target.querySelector('li[data-key="ABC-2"] [data-field="F:CreatedBy"]')?.textContent?.trim() ?? '').toBe('');
+  });
   it('show_empty_groups_lists_statuses_without_issues', async () => {
     const group = { Fixed: 'Status' };
     const off = await render(ListView, { view: viewOf(def({ group_by: group })) }, 'li[data-key]');
