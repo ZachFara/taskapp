@@ -224,7 +224,8 @@ describe('mock points and progress', () => {
     const v = await mock.insights.velocity({ View: 1 }, 'count', 3);
     expect(v).toHaveLength(3);
     expect(v[0].label).toMatch(/^Week of [A-Z][a-z]{2} \d+$/);
-    expect(new Date(`${v[2].start}T00:00:00Z`).getUTCDay()).toBe(1);
+    // Weeks start on Sunday unless Settings says otherwise.
+    expect(new Date(`${v[2].start}T00:00:00Z`).getUTCDay()).toBe(0);
   });
 
   it('a points change is undoable and cleared with null', async () => {

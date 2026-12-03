@@ -1,0 +1,154 @@
+//! Undo in the app walks back the owner's own steps; others' steps are reverted on purpose, one at a time;
+//! and the Since you looked report lists what others changed after the marker.
+
+use chrono::{Duration, Utc};
+use taskapp_core::{
+    ChangeSource, Db, Error, Issue, IssuePatch, NewIssue, comments, history, issues, since, undo,
+};
+
+type R = Result<(), Box<dyn std::error::Error>>;
+const UI: ChangeSource = ChangeSource::Ui;
+const CLI: ChangeSource = ChangeSource::Cli;
+
+fn new(title: &str) -> NewIssue {
+    NewIssue {
+        title: title.into(),
+        ..NewIssue::default()
+    }
+}
+
+async fn rename(db: &Db, who: ChangeSource, label: &str, i: &Issue, t: &str) -> Result<(), Error> {
+    let patch = IssuePatch {
+        title: Some(t.into()),
+        ..IssuePatch::default()
+    };
+    history::step(label, async { issues::update(db, i.id, patch, who).await }).await?;
+    Ok(())
+}
+
+async fn title(db: &Db, i: &Issue) -> Result<String, Error> {
+    Ok(issues::get(db, i.id).await?.title)
+}
+
+#[tokio::test]
+async fn own_undo_skips_steps_by_others() -> R {
+    let db = Db::open_in_memory().await?;
+    let a = issues::create(&db, new("ABC a"), UI).await?;
+    let b = issues::create(&db, new("ABC b"), UI).await?;
+    rename(&db, UI, "Rename a", &a, "ABC a2").await?;
+    rename(&db, CLI, "AI renames b", &b, "ABC b2").await?;
+    assert_eq!(
+        undo::undo_status_for(&db, UI).await?.undo.as_deref(),
+        Some("Rename a")
+    );
+    undo::undo_for(&db, UI).await?;
+    assert_eq!(title(&db, &a).await?, "ABC a");
+    assert_eq!(title(&db, &b).await?, "ABC b2", "the AI's step stays");
+    assert!(
+        undo::undo_for(&db, UI).await.is_err(),
+        "nothing of mine left"
+    );
+    undo::redo_for(&db, UI).await?;
+    assert_eq!(title(&db, &a).await?, "ABC a2");
+    Ok(())
+}
+
+#[tokio::test]
+async fn own_redo_skips_steps_others_undid() -> R {
+    let db = Db::open_in_memory().await?;
+    let a = issues::create(&db, new("ABC a"), UI).await?;
+    rename(&db, CLI, "AI renames a", &a, "ABC a2").await?;
+    undo::undo_for(&db, CLI).await?;
+    assert_eq!(undo::undo_status_for(&db, UI).await?.redo, None);
+    assert!(undo::redo_for(&db, UI).await.is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn revert_takes_back_one_given_step_once() -> R {
+    let db = Db::open_in_memory().await?;
+    let a = issues::create(&db, new("ABC a"), UI).await?;
+    let b = issues::create(&db, new("ABC b"), UI).await?;
+    rename(&db, CLI, "AI renames a", &a, "ABC a2").await?;
+    rename(&db, CLI, "AI renames b", &b, "ABC b2").await?;
+    let report = since::report_from(&db, Utc::now() - Duration::hours(1)).await?;
+    let older = report
+        .steps
+        .iter()
+        .find(|s| s.label == "AI renames a")
+        .and_then(|s| s.step)
+        .ok_or("no step")?;
+    undo::revert(&db, older).await?;
+    assert_eq!(title(&db, &a).await?, "ABC a");
+    assert_eq!(title(&db, &b).await?, "ABC b2", "the newer step stays");
+    assert!(
+        undo::revert(&db, older).await.is_err(),
+        "a reverted step cannot be reverted twice"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn revert_refuses_when_the_owner_changed_it_since() -> R {
+    let db = Db::open_in_memory().await?;
+    let a = issues::create(&db, new("ABC a"), UI).await?;
+    rename(&db, CLI, "AI renames a", &a, "ABC a2").await?;
+    let step = since::report_from(&db, Utc::now() - Duration::hours(1))
+        .await?
+        .steps[0]
+        .step
+        .ok_or("no step")?;
+    rename(&db, UI, "Rename a", &a, "ABC mine").await?;
+    let err = undo::revert(&db, step)
+        .await
+        .err()
+        .ok_or("expected a conflict")?;
+    assert!(matches!(err, Error::Conflict(_)), "{err:?}");
+    assert_eq!(title(&db, &a).await?, "ABC mine");
+    Ok(())
+}
+
+#[tokio::test]
+async fn report_groups_others_steps_and_marking_seen_empties_it() -> R {
+    let db = Db::open_in_memory().await?;
+    let start = Utc::now() - Duration::seconds(1);
+    issues::create(&db, new("ABC mine"), UI).await?;
+    let (x, _) = history::step("Filed 2 issues", async {
+        let x = issues::create(&db, new("ABC x"), CLI).await?;
+        let y = issues::create(&db, new("ABC y"), CLI).await?;
+        comments::add_comment(&db, x.id, "checked first", None, CLI).await?;
+        Ok((x, y))
+    })
+    .await?;
+    let report = since::report_from(&db, start).await?;
+    assert_eq!(report.filed_by_you, 1);
+    assert_eq!(report.steps.len(), 1, "{:?}", report.steps);
+    let s = &report.steps[0];
+    assert_eq!((s.label.as_str(), s.source), ("Filed 2 issues", CLI));
+    assert_eq!(s.created.len(), 2);
+    assert_eq!(s.commented, vec![x.id]);
+    assert!(s.changed.is_empty(), "creating is not also changing");
+    assert_eq!(report.issues.len(), 2);
+
+    since::mark_seen(&db, report.until).await?;
+    let after = since::report(&db).await?;
+    assert!(after.steps.is_empty(), "{:?}", after.steps);
+    assert_eq!(after.since, report.until);
+    Ok(())
+}
+
+#[tokio::test]
+async fn reverted_steps_leave_the_report() -> R {
+    let db = Db::open_in_memory().await?;
+    let start = Utc::now() - Duration::seconds(1);
+    history::step("AI files one", async {
+        issues::create(&db, new("ABC x"), CLI).await
+    })
+    .await?;
+    let step = since::report_from(&db, start).await?.steps[0]
+        .step
+        .ok_or("no step")?;
+    undo::revert(&db, step).await?;
+    assert_eq!(since::report_from(&db, start).await?.steps.len(), 0);
+    Ok(())
+}

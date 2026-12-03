@@ -21,6 +21,7 @@ export const FEATURES = [
   { name: 'waiting', key: 'feature_waiting', label: 'Waiting for', blurb: 'Who an issue waits on and a follow-up day: the Waiting page, the Follow-ups dashboard card, and the follow up marker.' },
   { name: 'contexts', key: 'feature_contexts', label: 'Context filter', blurb: 'A Context button on the quick filter: one click filters an issue list to a label of the label group called Context.' },
   { name: 'dock_badge', key: 'feature_dock_badge', label: 'Dock badge', blurb: 'A number on the Dock icon: Inbox issues not labelled For AI, plus decisions that block an agent.' },
+  { name: 'since', key: 'feature_since', label: 'Since you looked', blurb: 'A page of what AI changed since you last marked it seen, with a count in the sidebar and Revert this batch.' },
 ] as const;
 export type Feature = (typeof FEATURES)[number]['name'];
 
@@ -63,8 +64,9 @@ const COMMANDS: [RegExp, Feature][] = [
   [/^shutdown\./, 'shutdown'],
   [/^(nav\.goals|goal\.)/, 'goals'],
   [/^(nav\.waiting|issue\.wait|issue\.followUp)/, 'waiting'],
+  [/^(nav\.since|since\.)/, 'since'],
 ];
 export const featureOfCommand = (id: string) => COMMANDS.find(([re]) => re.test(id))?.[1];
 
-export const ROUTES: Record<string, Feature> = { '/focus': 'focus', '/dashboard': 'dashboard', '/decisions': 'decisions', '/cycles': 'cycles', '/events': 'events', '/event': 'events', '/next': 'next_actions', '/process': 'process_inbox', '/tickler': 'process_inbox', '/plan': 'time_blocking', '/review': 'weekly_review', '/goals': 'goals', '/goal': 'goals', '/waiting': 'waiting' };
+export const ROUTES: Record<string, Feature> = { '/focus': 'focus', '/dashboard': 'dashboard', '/decisions': 'decisions', '/cycles': 'cycles', '/events': 'events', '/event': 'events', '/next': 'next_actions', '/process': 'process_inbox', '/tickler': 'process_inbox', '/plan': 'time_blocking', '/review': 'weekly_review', '/goals': 'goals', '/goal': 'goals', '/waiting': 'waiting', '/since': 'since' };
 export const SETTINGS_PAGES: Record<string, Feature> = { cycles: 'cycles', reminders: 'reminders', calendar: 'gcal' };

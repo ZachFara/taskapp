@@ -29,6 +29,7 @@
   import { labelFor } from '../lib/commands';
   import { shortcutFor } from '../lib/commands';
   import { isOn, loadFeatures } from '../lib/features.svelte';
+  import { loadSince, sinceCount } from '../lib/since.svelte';
   import ProjectSpark from './insights/ProjectSpark.svelte';
   import IconColorPicker from './pickers/IconColorPicker.svelte';
 
@@ -44,6 +45,8 @@
 
   onMount(watchDecisions);
   onMount(loadFeatures);
+  // Coming back to the window is when work by AI may have landed.
+  onMount(() => (loadSince(), addEventListener('focus', loadSince), () => removeEventListener('focus', loadSince)));
   const waiting = $derived(openDecisions());
   const blocking = $derived(waiting.filter((d) => d.mode === 'blocking').length);
 
@@ -172,10 +175,10 @@
   {:else}{@render bar()}{/if}
 {/snippet}
 
-{#snippet navLink(href: string, icon: string, text: string, id: string, on: boolean, count?: { n: number; urgent: number })}
+{#snippet navLink(href: string, icon: string, text: string, id: string, on: boolean, count?: { n: number; urgent: number; what?: string })}
   <Tooltip label={text} shortcut={shortcutFor(id)}>
     {#snippet children(props)}
-      <a {...props} class="item" class:on aria-current={on ? 'page' : undefined} {href} onclick={(e) => (e.preventDefault(), navigate(href))}><Icon name={icon} /><span class="t">{text}</span>{#if count}<em class="n" data-urgent={count.urgent > 0 || undefined} aria-label={`${count.n} open${count.urgent ? `, ${count.urgent} blocking` : ''}`}>{count.n}</em>{/if}</a>
+      <a {...props} class="item" class:on aria-current={on ? 'page' : undefined} {href} onclick={(e) => (e.preventDefault(), navigate(href))}><Icon name={icon} /><span class="t">{text}</span>{#if count}<em class="n" data-urgent={count.urgent > 0 || undefined} aria-label={`${count.n} ${count.what ?? 'open'}${count.urgent ? `, ${count.urgent} blocking` : ''}`}>{count.n}</em>{/if}</a>
     {/snippet}
   </Tooltip>
 {/snippet}
@@ -284,7 +287,7 @@
 
   <ul class="top">
     <li>{@render navLink('/today', 'sun', 'Today', 'nav.today', route === '/today')}</li>
-    <!-- "Since you looked" sits directly under Today. -->
+    {#if isOn('since')}<li>{@render navLink('/since', 'undo', 'Since you looked', 'nav.since', route === '/since', sinceCount.n ? { n: sinceCount.n, urgent: 0, what: 'changed by AI' } : undefined)}</li>{/if}
   </ul>
 
   {#if pins.length}

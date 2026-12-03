@@ -97,7 +97,7 @@
     if (f !== null && untrack(() => selectedIssueId.value) !== null) selectedIssueId.value = f;
   });
 
-  const LABELS: Record<string, string> = { today: 'Today', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals', waiting: 'Waiting for', tickler: 'Tickler', plan: 'Today plan', next: 'Next actions', archive: 'Archive', focus: 'Focus', timeline: 'Timeline' };
+  const LABELS: Record<string, string> = { today: 'Today', since: 'Since you looked', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals', waiting: 'Waiting for', tickler: 'Tickler', plan: 'Today plan', next: 'Next actions', archive: 'Archive', focus: 'Focus', timeline: 'Timeline' };
   // A parent part that has a page of its own links to it (Projects, Views, Events, Cycles, Settings).
   const PAGES: Record<string, string> = { view: '/views', views: '/views', project: '/projects', projects: '/projects', event: '/events', events: '/events', cycles: '/cycles', settings: '/settings/general' };
   const crumbOf = (route: string) => {

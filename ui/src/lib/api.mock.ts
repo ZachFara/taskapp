@@ -9,6 +9,7 @@ import { stale } from './api.mock.stale';
 import { nextActions } from './api.mock.next';
 import { deepHours } from './api.mock.focus';
 import { waitingList } from './api.mock.waiting';
+import { sinceApi } from './api.mock.since';
 import { stepLabel } from './api.mock.stepLabel';
 import { canonical, nextDue, parseRule, resetChecklist, ruleText } from './recur';
 import { byStatusOrder, flowDefaults } from './statusOrder';
@@ -22,7 +23,7 @@ import { scrubDef, seedViewTemplates, withDisplay } from './api.mock.views';
 import type {
   AppliedTemplate, Bar, Change, Measure, ProgressScope, Comment, Cycle, Decision, Goal, Event, EventInput, FieldRef, Filter, Issue, IssueTemplate, Label, LabelGroup, Layout, Link, Milestone,
   NewIssue, Pin, Placement, Project, ProjectRow, ProjectStatus, ProjectStatusCategory, PropertyAppliesTo, PropertyDef, Relation, Reschedule, SavedView, Status, FixedField, TemplateFields,
-  Due, FocusSession, SyncStatus, TemplateInput, Value, ViewDef, ViewEntity, ViewFolder, ViewTemplate, WorkBlock,
+  Due, FocusSession, SinceStep, SyncStatus, TemplateInput, Value, ViewDef, ViewEntity, ViewFolder, ViewTemplate, WorkBlock,
 } from './bindings';
 
 export type MockSeed = {
@@ -48,6 +49,8 @@ export type MockSeed = {
   workspace?: Workspace;
   /** Changes that predate the mock, for progress charts (the real seed writes the same rows). */
   history?: Change[];
+  /** Steps by AI for the Since you looked page. */
+  since?: SinceStep[];
 };
 
 export type Workspace = { setup_done: boolean; name: string | null; key: string; timezone: string };
@@ -143,6 +146,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
   // One step per command that changed anything, like the backend; undo and redo cover every entity.
   type Step = { label: string; before: Issue[]; after: Issue[]; rows: Change[]; beforeRest: string; afterRest: string };
   const undoSteps: Step[] = [];
+  const since = sinceApi(() => s.issues, s.since ?? [], fail);
   const redoSteps: Step[] = [];
   const collections = () => [s.statuses, s.projects, projectStatuses, s.propertyDefs, labelGroups, labels, cycles, events, decisions, goals, links, templates, relations, relationKinds, comments, views, milestones, pins, viewTemplates, folders, placed, importLog, nextFlags, focusSessions, blocks] as unknown[][];
   const others = () => JSON.stringify(collections());
@@ -1472,6 +1476,9 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
       undo: async () => undoRedo(true),
       redo: async () => undoRedo(false),
       undoStatus: async () => status(),
+      revertStep: async (step) => (since.revert(step), status()),
+      since: async () => since.report(),
+      markSeen: async (at) => since.markSeen(at),
     },
     workspace: {
       status: async () => ({ ...workspace }),

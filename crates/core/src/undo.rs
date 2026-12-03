@@ -52,7 +52,10 @@ fn parse(s: Option<String>) -> Result<Value> {
 }
 
 async fn label_of(tx: &mut SqliteConnection, sql: &str) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar(sql).fetch_optional(tx).await?.flatten())
+    Ok(sqlx::query(sql)
+        .fetch_optional(tx)
+        .await?
+        .and_then(|r| r.get::<Option<String>, _>(1)))
 }
 
 /// What undo and redo would act on next.
@@ -60,11 +63,44 @@ async fn label_of(tx: &mut SqliteConnection, sql: &str) -> Result<Option<String>
 /// # Errors
 /// Fails when the query fails.
 pub async fn undo_status(db: &Db) -> Result<UndoStatus> {
+    status(db, None).await
+}
+
+/// What undo and redo would act on next among `who`'s own steps.
+///
+/// # Errors
+/// Fails when the query fails.
+pub async fn undo_status_for(db: &Db, who: ChangeSource) -> Result<UndoStatus> {
+    status(db, Some(who)).await
+}
+
+async fn status(db: &Db, who: Option<ChangeSource>) -> Result<UndoStatus> {
     let mut c = db.pool.acquire().await?;
     Ok(UndoStatus {
-        undo: label_of(&mut c, "SELECT step_label FROM changes WHERE undone = 0 AND step IS NOT NULL ORDER BY step DESC LIMIT 1").await?,
-        redo: label_of(&mut c, "SELECT step_label FROM changes WHERE undone = 1 ORDER BY step LIMIT 1").await?,
+        undo: label_of(&mut c, &pick_sql(true, Pick::Newest(who))?).await?,
+        redo: label_of(&mut c, &pick_sql(false, Pick::Newest(who))?).await?,
     })
+}
+
+/// The people who write: the app's owner, the CLI and agents. System rows (settings, sync) belong to whoever's step
+/// they sit in, so a step is `who`'s when none of its rows came from another person.
+const PEOPLE: &[ChangeSource] = &[ChangeSource::Ui, ChangeSource::Cli, ChangeSource::Agent];
+
+/// SQL that keeps only `who`'s steps (row alias `c`); empty for everyone's.
+fn own_filter(who: Option<ChangeSource>) -> Result<String> {
+    let Some(who) = who else {
+        return Ok(String::new());
+    };
+    let others = PEOPLE
+        .iter()
+        .filter(|p| **p != who)
+        .map(|p| serde_json::to_string(p).map(|s| format!("'{s}'")))
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(|e| Error::Invalid(e.to_string()))?
+        .join(", ");
+    Ok(format!(
+        " AND NOT EXISTS (SELECT 1 FROM changes o WHERE o.step = c.step AND o.source IN ({others}))"
+    ))
 }
 
 /// Reverts the newest step that is not undone.
@@ -73,7 +109,7 @@ pub async fn undo_status(db: &Db) -> Result<UndoStatus> {
 /// `Invalid` when there is nothing to undo or the step is not covered; `Conflict` naming the field when
 /// something changed it since. Nothing is applied on error.
 pub async fn undo(db: &Db) -> Result<UndoStatus> {
-    run(db, true).await
+    run(db, true, Pick::Newest(None)).await
 }
 
 /// Reapplies the step most recently undone, until a new change is made.
@@ -81,39 +117,93 @@ pub async fn undo(db: &Db) -> Result<UndoStatus> {
 /// # Errors
 /// As [`undo`].
 pub async fn redo(db: &Db) -> Result<UndoStatus> {
-    run(db, false).await
+    run(db, false, Pick::Newest(None)).await
 }
 
-async fn run(db: &Db, undo: bool) -> Result<UndoStatus> {
-    let mut tx = db.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let pick = if undo {
-        "SELECT step, step_label FROM changes WHERE undone = 0 AND step IS NOT NULL ORDER BY step DESC LIMIT 1"
-    } else {
-        "SELECT step, step_label FROM changes WHERE undone = 1 ORDER BY step LIMIT 1"
-    };
-    let verb = if undo { "undo" } else { "redo" };
-    let Some(r) = sqlx::query(pick).fetch_optional(&mut *tx).await? else {
-        return Err(Error::Invalid(format!("nothing to {verb}")));
-    };
-    let step: i64 = r.get(0);
-    let label: String = r.get::<Option<String>, _>(1).unwrap_or_default();
+/// [`undo`] over `who`'s own steps only: the owner's undo never takes back what an agent did.
+///
+/// # Errors
+/// As [`undo`].
+pub async fn undo_for(db: &Db, who: ChangeSource) -> Result<UndoStatus> {
+    run(db, true, Pick::Newest(Some(who))).await
+}
+
+/// [`redo`] over `who`'s own steps only.
+///
+/// # Errors
+/// As [`undo`].
+pub async fn redo_for(db: &Db, who: ChangeSource) -> Result<UndoStatus> {
+    run(db, false, Pick::Newest(Some(who))).await
+}
+
+/// Reverts one given step, whoever made it and however old, as undo would. Returns the owner's undo status.
+///
+/// # Errors
+/// `Invalid` when the step does not exist or is already undone; otherwise as [`undo`].
+pub async fn revert(db: &Db, step: i64) -> Result<UndoStatus> {
+    run(db, true, Pick::Step(step)).await?;
+    undo_status_for(db, ChangeSource::Ui).await
+}
+
+#[derive(Clone, Copy)]
+enum Pick {
+    Newest(Option<ChangeSource>),
+    Step(i64),
+}
+
+/// The query for the step `pick` names, selecting `step, step_label`.
+fn pick_sql(undo: bool, pick: Pick) -> Result<String> {
+    Ok(match pick {
+        Pick::Step(step) => format!(
+            "SELECT step, step_label FROM changes WHERE undone = 0 AND step = {step} LIMIT 1"
+        ),
+        Pick::Newest(who) if undo => format!(
+            "SELECT step, step_label FROM changes c WHERE undone = 0 AND step IS NOT NULL{} ORDER BY step DESC LIMIT 1",
+            own_filter(who)?
+        ),
+        Pick::Newest(who) => format!(
+            "SELECT step, step_label FROM changes c WHERE undone = 1{} ORDER BY step LIMIT 1",
+            own_filter(who)?
+        ),
+    })
+}
+
+async fn rows_of(tx: &mut SqliteConnection, step: i64, undo: bool) -> Result<Vec<Row_>> {
     let order = if undo { "DESC" } else { "ASC" };
     let rows = sqlx::query(&format!(
         "SELECT entity, entity_id, field, old_value, new_value FROM changes WHERE step = ? ORDER BY id {order}"
     ))
     .bind(step)
-    .fetch_all(&mut *tx)
+    .fetch_all(tx)
     .await?;
-    let mut changes = Vec::new();
-    for r in rows {
-        changes.push(Row_ {
-            entity: r.get(0),
-            entity_id: r.get(1),
-            field: r.get(2),
-            old: parse(r.get(3))?,
-            new: parse(r.get(4))?,
-        });
-    }
+    rows.into_iter()
+        .map(|r| {
+            Ok(Row_ {
+                entity: r.get(0),
+                entity_id: r.get(1),
+                field: r.get(2),
+                old: parse(r.get(3))?,
+                new: parse(r.get(4))?,
+            })
+        })
+        .collect()
+}
+
+async fn run(db: &Db, undo: bool, pick: Pick) -> Result<UndoStatus> {
+    let mut tx = db.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let verb = if undo { "undo" } else { "redo" };
+    let Some(r) = sqlx::query(&pick_sql(undo, pick)?)
+        .fetch_optional(&mut *tx)
+        .await?
+    else {
+        return Err(Error::Invalid(match pick {
+            Pick::Step(step) => format!("step {step} is not there or already undone"),
+            Pick::Newest(_) => format!("nothing to {verb}"),
+        }));
+    };
+    let step: i64 = r.get(0);
+    let label: String = r.get::<Option<String>, _>(1).unwrap_or_default();
+    let changes = rows_of(&mut tx, step, undo).await?;
     if let Some(c) = changes.iter().find(|c| !covered(c)) {
         return Err(Error::Invalid(format!(
             "cannot {verb} \"{label}\": changes to {} {} are not covered",
@@ -140,7 +230,11 @@ async fn run(db: &Db, undo: bool) -> Result<UndoStatus> {
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    undo_status(db).await
+    let who = match pick {
+        Pick::Newest(who) => who,
+        Pick::Step(_) => None,
+    };
+    status(db, who).await
 }
 
 /// Entities whose old descriptive rows ("created", "deleted", "name") sit beside the row snapshots that undo uses.

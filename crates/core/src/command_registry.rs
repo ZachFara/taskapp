@@ -366,9 +366,13 @@ macro_rules! with_commands {
             history_list_for(s, entity: String, entity_id: String) -> Vec<Change> {
                 history::list_for(&s.db, &entity, &entity_id).await
             }
-            history_undo(s) -> UndoStatus { undo::undo(&s.db).await }
-            history_redo(s) -> UndoStatus { undo::redo(&s.db).await }
-            history_undo_status(s) -> UndoStatus { undo::undo_status(&s.db).await }
+            // The caller's own steps only: the owner's undo never takes back what an agent did.
+            history_undo(s) -> UndoStatus { undo::undo_for(&s.db, $source).await }
+            history_redo(s) -> UndoStatus { undo::redo_for(&s.db, $source).await }
+            history_undo_status(s) -> UndoStatus { undo::undo_status_for(&s.db, $source).await }
+            history_revert_step(s, step: i64) -> UndoStatus { undo::revert(&s.db, step).await }
+            history_since(s) -> taskapp_core::since::SinceReport { taskapp_core::since::report(&s.db).await }
+            history_mark_seen(s, at: DateTime<Utc>) -> () { taskapp_core::since::mark_seen(&s.db, at).await }
             settings_get(s, key: String) -> Option<Value> { settings::get(&s.db, &key).await }
             settings_set(s, key: String, value: Value) -> () { settings::set_from_user(&s.db, &key, &value).await }
             backup_snapshot(s, dir: String, reason: String) -> String {
