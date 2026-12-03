@@ -20,9 +20,9 @@
   {#each stats as s (s.k)}<div><dt>{s.k}</dt><dd>{s.v}</dd></div>{/each}
 </dl>
 <table class="times">
-  <thead><tr><th scope="col">Time</th><th scope="col">Median</th><th scope="col">85th percentile</th><th scope="col">Issues</th></tr></thead>
+  <thead><tr><th scope="col">Time</th><th scope="col" class="num">Median</th><th scope="col" class="num">85th percentile</th><th scope="col" class="num">Issues</th></tr></thead>
   <tbody>
-    {#each times as t (t.k)}<tr><th scope="row">{t.k}</th><td>{days(t.p.p50_days)}</td><td>{days(t.p.p85_days)}</td><td>{t.p.n}</td></tr>{/each}
+    {#each times as t (t.k)}<tr><th scope="row">{t.k}</th><td class="num">{days(t.p.p50_days)}</td><td class="num">{days(t.p.p85_days)}</td><td class="num">{t.p.n}</td></tr>{/each}
   </tbody>
 </table>
 {#if m.thin}<p class="thin">Fewer than 5 issues finished in this range, so the times are rough.</p>{/if}
@@ -33,6 +33,7 @@
   dd { margin: 0; font-size: var(--fs-title); font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .times { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   .times th, .times td { text-align: left; padding: var(--s-2) var(--s-3) var(--s-2) 0; font-size: var(--fs-sm); }
+  .num { text-align: right; padding: var(--s-2) 0 var(--s-2) var(--s-4); }
   .times thead th { color: var(--muted); font-weight: 500; }
   .times tbody th { font-weight: 600; }
   .thin { margin: var(--s-5) 0 0; color: var(--muted); font-size: var(--fs-sm); }

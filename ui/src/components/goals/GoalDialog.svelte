@@ -38,7 +38,7 @@
   </form>
   {#snippet actions()}
     <Button onclick={() => (open = false)}>Cancel</Button>
-    <Button variant="primary" disabled={!title.trim()} onclick={save}>{goal ? 'Save' : 'Create goal'}</Button>
+    <Button variant="primary" disabled={!title.trim()} title={title.trim() ? undefined : 'Give the goal a title first'} onclick={save}>{goal ? 'Save' : 'Create goal'}</Button>
   {/snippet}
 </Dialog>
 

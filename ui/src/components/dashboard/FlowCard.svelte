@@ -18,9 +18,9 @@
   {#if f.waiting.length > 0}<BarChart bars={f.distribution.map((value, i) => ({ label: labels[i], value }))} unit="issues" title="Issues by flow efficiency" />{/if}
   {#if f.waiting.length > 0}
     <table>
-      <thead><tr><th scope="col">Waiting status</th><th scope="col">Days held</th><th scope="col">Per issue</th></tr></thead>
+      <thead><tr><th scope="col">Waiting status</th><th scope="col" class="num">Days held</th><th scope="col" class="num">Per issue</th></tr></thead>
       <tbody>
-        {#each f.waiting as w (w.status_id)}<tr><th scope="row">{w.name}</th><td>{days(w.days)}</td><td>{days(w.days / w.issues)}</td></tr>{/each}
+        {#each f.waiting as w (w.status_id)}<tr><th scope="row">{w.name}</th><td class="num">{days(w.days)}</td><td class="num">{days(w.days / w.issues)}</td></tr>{/each}
       </tbody>
     </table>
   {:else}
@@ -36,6 +36,7 @@
   dd { margin: 0; font-size: var(--fs-title); font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: var(--s-5); }
   th, td { text-align: left; padding: var(--s-2) var(--s-3) var(--s-2) 0; font-size: var(--fs-sm); }
+  .num { text-align: right; padding: var(--s-2) 0 var(--s-2) var(--s-4); }
   thead th { color: var(--muted); font-weight: 500; }
   tbody th { font-weight: 600; }
   .note { margin: var(--s-4) 0 0; color: var(--muted); font-size: var(--fs-sm); }

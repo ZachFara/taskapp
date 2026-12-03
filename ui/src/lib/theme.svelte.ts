@@ -90,7 +90,13 @@ export function setSkin(skin: Skin, persist = true) {
   if (persist) void backend?.settings.set('skin', skin).catch(() => {});
 }
 
-export const cycleTheme = () => setTheme(order[(order.indexOf(theme.mode) + 1) % order.length]);
+const looksDark = (m: ThemeMode) => (m === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : m === 'dark');
+/** Next mode in the cycle that looks different from now, so a click is never invisible (System is picked in Settings when it matches the OS look). */
+export function cycleTheme() {
+  const at = order.indexOf(theme.mode);
+  const next = [1, 2, 3].map((i) => order[(at + i) % order.length]).find((m) => looksDark(m) !== looksDark(theme.mode)) ?? order[(at + 1) % order.length];
+  setTheme(next);
+}
 
 /** The first day of the week from the `week_start` setting; Sunday when it is unset or unreadable. */
 export async function getWeekStart(): Promise<'sunday' | 'monday'> {

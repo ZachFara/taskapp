@@ -68,6 +68,9 @@ export async function onWrote() {
 
 const message = (e: unknown, fallback: string) => (e as Partial<ErrorPayload>)?.message ?? fallback;
 
+/** A command from a key or the palette that threw: the owner sees why nothing happened. */
+export const fail = (e: unknown) => say({ label: message(e, 'That did not work'), tone: 'error' });
+
 export async function runUndo(a: Api) {
   try {
     await a.history.undo();

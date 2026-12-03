@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '../../lib/plural';
   import { fieldOn } from '../../lib/fields.svelte';
   import { untrack } from 'svelte';
   import { api } from '../../lib/api';
@@ -195,7 +196,7 @@
 
 <div class="view">
 <div class="bar">
-  <span class="count">{issues.length} issues</span>
+  <span class="count">{plural(issues.length, 'issue')}</span>
   <div class="grow"></div>
   <Button icon="filter" aria-label="Hide empty columns" aria-pressed={hideEmpty} onclick={toggleHideEmpty}>{hideEmpty ? 'Show empty columns' : 'Hide empty columns'}</Button>
 </div>

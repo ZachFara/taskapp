@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { plural } from '../../lib/plural';
+  import TextArea from '../../ui/TextArea.svelte';
   import SectionHead from './SectionHead.svelte';
   import { onMount } from 'svelte';
   import { api } from '../../lib/api';
@@ -129,20 +131,24 @@
                 onchange={(v) => write(() => api.statuses.update(s.id, null, v.color, null, v.icon))}
               />
               <div class="es-name" onchange={(e) => rename(s, e)}><TextInput label={`Name of ${s.name}`} value={s.name} /></div>
-              <span class="es-meta">{users(s)} {users(s) === 1 ? 'issue' : 'issues'}</span>
+              <span class="es-meta">{plural(users(s), 'issue')}</span>
               <div class="es-tools">
                 <IconButton icon="arrow-up" label={`Move ${s.name} up`} disabled={i === 0} onclick={() => move(s, i - 1)} />
                 <IconButton icon="arrow-down" label={`Move ${s.name} down`} disabled={i === inCategory(c).length - 1} onclick={() => move(s, i + 1)} />
                 <IconButton icon="trash" label={`Delete ${s.name}`} onclick={() => { doomed = s; target = null; }} />
               </div>
               <div class="es-flow">
-                <div class="es-def"><TextInput label={`Definition of ${s.name}`} placeholder="What this status means" value={s.definition} onchange={(v) => v.trim() !== s.definition && flow(s, v, null, null)} /></div>
-                <div class="es-kind">
-                  <Select label={`Flow kind of ${s.name}`} items={kinds} bind:value={() => s.flow_kind, (v) => flow(s, null, v as FlowKind, null)} />
+                <div class="es-def" onchange={(e) => { const v = (e.target as HTMLTextAreaElement).value; if (v.trim() !== s.definition) void flow(s, v, null, null); }}>
+                  <TextArea label={`Definition of ${s.name}`} placeholder="What this status means" rows={2} value={s.definition ?? ''} />
                 </div>
-                <span class="es-hint">Nudge after</span>
-                <div class="es-days"><TextInput label={`Nudge days of ${s.name}`} type="number" min="0" placeholder="Never" value={s.nudge_days === null ? '' : String(s.nudge_days)} onchange={(v) => flow(s, null, null, Math.max(0, Math.trunc(Number(v)) || 0))} /></div>
-                <span class="es-hint">days</span>
+                <div class="es-opts">
+                  <div class="es-kind">
+                    <Select label={`Flow kind of ${s.name}`} items={kinds} bind:value={() => s.flow_kind, (v) => flow(s, null, v as FlowKind, null)} />
+                  </div>
+                  <span class="es-hint">Nudge after</span>
+                  <div class="es-days"><TextInput label={`Nudge days of ${s.name}`} type="number" min="0" placeholder="Never" value={s.nudge_days === null ? '' : String(s.nudge_days)} onchange={(v) => flow(s, null, null, Math.max(0, Math.trunc(Number(v)) || 0))} /></div>
+                  <span class="es-hint">days</span>
+                </div>
               </div>
             </li>
           {/each}
@@ -174,14 +180,18 @@
   {/snippet}
   {#snippet actions()}
     <Button onclick={() => (doomed = null)}>Cancel</Button>
-    <Button variant="danger" disabled={target === null} onclick={confirmDelete}>Delete status</Button>
+    <Button variant="danger" disabled={target === null} title={target === null ? 'Pick where its issues go first' : undefined} onclick={confirmDelete}>Delete status</Button>
   {/snippet}
 </Dialog>
 
 <style>
   .start { display: flex; align-items: center; gap: var(--s-5); max-width: 28rem; margin-bottom: var(--s-6); }
   .es-row { flex-wrap: wrap; }
-  .es-flow { flex-basis: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 18rem auto 6rem auto; align-items: center; gap: var(--s-4); padding-bottom: var(--s-2); }
+  .es-flow { flex-basis: 100%; display: grid; gap: var(--s-4); padding-bottom: var(--s-2); }
+  .es-opts { display: flex; align-items: center; gap: var(--s-4); white-space: nowrap; }
+  .es-kind { width: 18rem; }
+  .es-days { width: 6rem; }
+  .es-def :global(textarea) { width: 100%; box-sizing: border-box; }
   .es-hint { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
   .es-kind :global(.cx-select) { width: 100%; }
   .start span { flex: none; font-weight: 600; }

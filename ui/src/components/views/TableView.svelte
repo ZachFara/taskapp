@@ -554,6 +554,7 @@
   thead [data-sticky] { z-index: calc(var(--z-sticky) + 1); }
   .trig { display: inline-flex; }
   .due[data-overdue] { color: var(--signal); font-weight: 700; }
+  .due[data-overdue]::before { content: 'Overdue '; }
   th.num { text-align: end; }
   .loading {
     display: grid;

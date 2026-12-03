@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '../../lib/plural';
   import { onMount } from 'svelte';
   import { api } from '../../lib/api';
   import { PRIORITY_OPTIONS } from '../../lib/priority';
@@ -149,7 +150,7 @@
     error = '';
     try {
       const r = await api.templates.apply(draft.id, {});
-      note = `Created ${r.issue.title}${r.sub_issues.length ? ` with ${r.sub_issues.length} sub-issues` : ''}.`;
+      note = `Created ${r.issue.title}${r.sub_issues.length ? ` with ${plural(r.sub_issues.length, 'sub-issue')}` : ''}.`;
       if (r.skipped.length) note += ` Skipped: ${r.skipped.join('; ')}.`;
     } catch (e) {
       error = (e as { message?: string }).message ?? String(e);
@@ -180,9 +181,7 @@
       <Skeleton height="var(--row-h)" />
       <Skeleton height="var(--row-h)" />
     {:else if list.length === 0}
-      <EmptyState title="No templates yet" hint="A template prefills an issue and can add sub-issues.">
-        {#snippet action()}<Button variant="primary" onclick={startNew}>New template</Button>{/snippet}
-      </EmptyState>
+      <EmptyState title="No templates yet" hint="A template prefills an issue and can add sub-issues. Use New template above to make the first." />
     {:else}
       <ul class="list">
         {#each list as t (t.id)}
@@ -202,7 +201,7 @@
 
   <section class="editor" aria-label="Template editor">
     {#if !open}
-      <EmptyState title="Pick a template" hint="Or start a new one. Every default you set is applied when an issue is created from it." />
+      {#if list.length > 0}<EmptyState title="Pick a template" hint="Or start a new one. Every default you set is applied when an issue is created from it." />{/if}
     {:else}
       <header class="head">
         <div class="topo" aria-hidden="true"><Contour rings={7} size={120} /></div>
@@ -270,7 +269,7 @@
 
       <footer class="actions">
         <Button variant="primary" onclick={save}>Save template</Button>
-        <Button disabled={draft.id == null} onclick={tryIt}>Try it</Button>
+        <Button disabled={draft.id == null} title={draft.id == null ? 'Save the template first' : undefined} onclick={tryIt}>Try it</Button>
         {#if draft.id != null}
           <Button variant="danger" onclick={() => (confirming = true)}>Delete template</Button>
         {/if}

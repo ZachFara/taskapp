@@ -71,6 +71,9 @@ h1, h2, h3, h4, h5, h6, p { margin: 0; }
   }
 }
 
+/* Off also stills the spinner and the skeleton shimmer, whose durations --motion-scale does not scale. */
+:root[data-motion-off] .spin, :root[data-motion-off] .skel { animation: none; }
+
 /* Motion, shared by every layer. Layers arrive over --dur-2 (menus, popovers, tooltips) or --dur-4 (dialogs, the
    command menu) and leave faster, over --dur-out: bits-ui keeps a layer mounted until its closing animation ends.
    A layer that opens from a side sets --cx-dx / --cx-dy. Off makes every duration 0, so nothing plays. */

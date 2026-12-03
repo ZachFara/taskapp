@@ -1,5 +1,6 @@
 <script lang="ts">
   import { cssDelta, cssPoint } from '../../lib/zoom';
+  import { plural } from '../../lib/plural';
   import FieldValue from '../display/FieldValue.svelte';
   import { emptyCtx, loadCtx, type Ctx } from '../display/types';
   import { untrack } from 'svelte';
@@ -338,7 +339,7 @@
       </div>
     </div>
     {#if loaded && !hasBars}
-      <div class="empty-layer">{#if mode === 'projects'}<EmptyState title="Nothing scheduled" hint="{rows.filter((r) => r.undated).length} of {projectList.length} projects have no dates. Open one and set its start or target date." />{:else}<EmptyState title="Nothing scheduled" hint="Give issues a start date and a due date, or drag one from the Unscheduled band onto a day." />{/if}</div>
+      <div class="empty-layer">{#if mode === 'projects'}<EmptyState title="Nothing scheduled" hint="{rows.filter((r) => r.undated).length} of {plural(projectList.length, 'project')} {projectList.length === 1 ? 'has' : 'have'} no dates. Open one and set its start or target date." />{:else}<EmptyState title="Nothing scheduled" hint="Give issues a start date and a due date, or drag one from the Unscheduled band onto a day." />{/if}</div>
     {/if}
   </div>
 

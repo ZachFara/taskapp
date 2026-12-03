@@ -242,20 +242,20 @@
         <form class="ask" onsubmit={confirm} onkeydown={(e) => e.key === 'Escape' && (mode = null)}>
           {#if mode === 'delegate'}
             <TextInput label="Waiting on" placeholder="Waiting on whom?" bind:value={note} />
-            <Button type="submit" variant="primary" disabled={!note.trim()}>Delegate</Button>
+            <Button type="submit" variant="primary" disabled={!note.trim()} title={note.trim() ? undefined : 'Say who it is delegated to first'}>Delegate</Button>
           {:else if mode === 'defer'}
             <TextInput label="Hide until" type="date" bind:value={until} />
             <Button onclick={() => (until = iso(1))}>Tomorrow</Button>
             <Button onclick={() => (until = iso(7))}>Next week</Button>
             <Button onclick={() => (until = iso(30))}>Next month</Button>
-            <Button type="submit" variant="primary" disabled={!until}>Defer</Button>
+            <Button type="submit" variant="primary" disabled={!until} title={until ? undefined : 'Pick a date first'}>Defer</Button>
           {:else if mode === 'schedule'}
             <TextInput label="Due on" type="date" bind:value={until} />
             <TextInput label="At (optional)" type="time" bind:value={time} />
-            <Button type="submit" variant="primary" disabled={!until}>Schedule</Button>
+            <Button type="submit" variant="primary" disabled={!until} title={until ? undefined : 'Pick a date first'}>Schedule</Button>
           {:else if mode === 'comment'}
             <TextArea label="Comment" rows={3} bind:value={remark} />
-            <Button type="submit" variant="primary" disabled={!remark.trim()}>Add comment</Button>
+            <Button type="submit" variant="primary" disabled={!remark.trim()} title={remark.trim() ? undefined : 'Write a comment first'}>Add comment</Button>
           {:else}
             <Button type="submit" variant="primary">{mode === 'backlog' ? 'Move to Backlog' : 'Set project'}</Button>
           {/if}
@@ -270,7 +270,7 @@
       {/if}
 
       <div class="nav">
-        <Button icon="chevron-left" kbd="shift+arrowleft" disabled={ahead(at, -1) === null} onclick={back}>Back</Button>
+        <Button icon="chevron-left" kbd="shift+arrowleft" disabled={ahead(at, -1) === null} title={ahead(at, -1) === null ? 'This is the first issue' : undefined} onclick={back}>Back</Button>
         <Button icon="chevron-right" kbd="shift+arrowright" onclick={skip}>Skip</Button>
       </div>
       </div>

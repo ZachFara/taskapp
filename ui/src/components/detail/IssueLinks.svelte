@@ -69,7 +69,7 @@
       <TextInput label="Link URL" placeholder="Paste a URL or a taskapp:// link" bind:value={url} />
       <TextInput label="Link title" placeholder="Title (optional)" bind:value={title} />
       <Select label="Link kind" items={KINDS} bind:value={kind} />
-      <Button type="submit" variant="primary" disabled={!url.trim()}>Add</Button>
+      <Button type="submit" variant="primary" disabled={!url.trim()} title={url.trim() ? undefined : 'Enter a link first'}>Add</Button>
     </form>
   </Collapse>
 </section>

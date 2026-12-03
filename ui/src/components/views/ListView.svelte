@@ -520,6 +520,7 @@
   .cell { min-width: 0; display: flex; align-items: center; color: var(--muted); overflow: hidden; }
   .cell[data-right] { justify-content: flex-end; }
   .cell[data-overdue] { color: var(--signal); font-weight: 700; }
+  .cell[data-overdue]::before { content: 'Overdue '; margin-right: var(--s-2); }
   .anchor { position: fixed; width: 0; height: 0; }
   /* Wrapped lists: rows take the height their labels and titles need, never less than a normal row. */
   .list[data-wrap] .head, .list[data-wrap] .row { position: relative; height: auto; min-height: var(--row-h); padding-block: var(--s-2); }

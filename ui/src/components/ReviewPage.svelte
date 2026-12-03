@@ -119,7 +119,7 @@
       <Button onclick={back} disabled={review.at === 0}>Back</Button>
       <Button onclick={toggleDone} icon="check">Done for this step</Button>
       <Button onclick={next} disabled={review.at === STEPS.length - 1}>Next</Button>
-      <Button variant="primary" onclick={finish} disabled={!allDone()}>Finish</Button>
+      <Button variant="primary" onclick={finish} disabled={!allDone()} title={allDone() ? undefined : 'Tick every step first'}>Finish</Button>
     </footer>
   {/if}
 </main>

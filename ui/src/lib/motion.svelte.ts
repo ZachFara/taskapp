@@ -28,6 +28,7 @@ function apply() {
   const root = document.documentElement;
   root.style.setProperty('--motion-scale', String(SPEEDS[motion.speed]));
   root.toggleAttribute('data-motion-set', stored() !== null);
+  root.toggleAttribute('data-motion-off', motion.speed === 'off'); // spinner and shimmer ignore --motion-scale
 }
 apply();
 

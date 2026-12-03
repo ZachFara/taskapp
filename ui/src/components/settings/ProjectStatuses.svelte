@@ -72,7 +72,7 @@
         <div class="es-tools">
           <IconButton icon="arrow-up" label={`Move ${s.name} up`} disabled={i === 0} onclick={() => move(i, i - 1)} />
           <IconButton icon="arrow-down" label={`Move ${s.name} down`} disabled={i === projectStatuses.length - 1} onclick={() => move(i, i + 1)} />
-          <IconButton icon="trash" label={`Delete ${s.name}`} disabled={projectStatuses.length < 2} onclick={() => { doomed = s; target = null; }} />
+          <IconButton icon="trash" label={`Delete ${s.name}`} disabled={projectStatuses.length < 2} title={projectStatuses.length < 2 ? 'A project needs at least one status' : undefined} onclick={() => { doomed = s; target = null; }} />
         </div>
       </li>
     {/each}
@@ -101,6 +101,6 @@
   {/snippet}
   {#snippet actions()}
     <Button onclick={() => (doomed = null)}>Cancel</Button>
-    <Button variant="danger" disabled={target === null} onclick={confirmDelete}>Delete status</Button>
+    <Button variant="danger" disabled={target === null} title={target === null ? 'Pick where its projects go first' : undefined} onclick={confirmDelete}>Delete status</Button>
   {/snippet}
 </Dialog>
