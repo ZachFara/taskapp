@@ -118,6 +118,14 @@ describe('issue commands', () => {
     expect(await labelsOf(cmd('issue.status'), ctx([1]))).toEqual(names);
   });
 
+  it('status page ticks the status the one issue has now', async () => {
+    const [id] = await ids(api, 1);
+    const done = (await api.statuses.list()).find((s) => s.category === 'Completed')!;
+    await api.issues.update(id, { status_id: done.id });
+    const items = await itemsOf(cmd('issue.status'), ctx([id]));
+    expect(items.filter((i) => i.checked).map((i) => i.label)).toEqual([done.name]);
+  });
+
   it('priority page lists the five priorities', async () => {
     expect(await labelsOf(cmd('issue.priority'), ctx([1]))).toEqual(['No priority', 'Urgent', 'High', 'Medium', 'Low']);
   });
