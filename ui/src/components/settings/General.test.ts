@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { changeToasts } from '../../lib/changeToasts.svelte';
+import { initTheme, setTheme } from '../../lib/theme.svelte';
 import { tooltips } from '../../lib/tooltips.svelte';
 import General from './General.svelte';
 import { field, mountSettings, pick, press, setField, statusText, toggle } from './testing';
@@ -59,13 +60,20 @@ describe('General', () => {
     const { target, api } = await mountSettings(General);
     await pick(target, 'Time zone', 'Europe/Paris');
     await pick(target, 'Week starts on', 'Monday');
-    await pick(target, 'Theme', 'Dark');
     await press(target, 'Save');
     expect(await api.settings.get('timezone')).toBe('Europe/Paris');
     expect(await api.settings.get('week_start')).toBe('monday');
-    expect(await api.settings.get('theme')).toBe('dark');
   // Opening the time zone list renders every zone; under load that takes longer than the default 5s.
   }, 30_000);
+
+  it('picking a theme applies and saves at once, without Save, like Interface size', async () => {
+    const { target, api } = await mountSettings(General);
+    initTheme(api);
+    await pick(target, 'Theme', 'Dark');
+    expect(await api.settings.get('theme')).toBe('dark');
+    await pick(target, 'Theme', 'Light');
+    setTheme('system', false);
+  });
 
   it('picking an animation speed applies it at once and remembers it on this device', async () => {
     const { target } = await mountSettings(General);

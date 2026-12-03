@@ -134,7 +134,7 @@
   });
 </script>
 
-{#snippet crumb()}<span class="crumb">{project?.slug}</span>{#if stuck}<span class="tag"><Pill color="red">Stuck</Pill></span>{/if}{/snippet}
+{#snippet crumb()}{#if stuck}<span class="tag"><Pill color="red">Stuck</Pill></span>{/if}{/snippet}
 
 {#if project === undefined}
   <div class="load" aria-busy="true"><Skeleton /><Skeleton /><Skeleton /></div>
@@ -199,7 +199,6 @@
   .ms { padding: var(--s-7); }
   .toolbar { display: flex; align-items: center; gap: var(--s-7); flex-wrap: wrap; padding: 0 var(--s-7); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
   .tag { margin-left: var(--s-4); }
-  .crumb { font-size: var(--fs-lg); font-weight: 600; color: var(--muted); }
   .issues { height: 70vh; }
   .load { display: grid; gap: var(--s-5); padding: var(--s-8) var(--s-7); }
 </style>
