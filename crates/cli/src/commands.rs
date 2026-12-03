@@ -28,7 +28,7 @@ pub async fn run(db: &Db, dir: &Path, cmd: Cmd) -> Result<Value> {
         Cmd::Api(crate::ApiCmd::Call { name, args }) => {
             let args = serde_json::from_str(&args)
                 .map_err(|e| Error::Invalid(format!("arguments must be a JSON object: {e}")))?;
-            crate::api::call(db, dir, &name, args).await
+            taskapp_core::api::call(db, dir, SRC, &name, args).await
         }
         Cmd::Undo => val(undo::undo(db).await?),
         Cmd::Setup { name, key, tz } => {
@@ -211,7 +211,7 @@ async fn issue(db: &Db, cmd: IssueCmd) -> Result<Value> {
             val(issues::create(db, new, source(migration)).await?)
         }
         update @ IssueCmd::Update { .. } => issue_update(db, update).await,
-        IssueCmd::List(args) => crate::list::run(db, &args).await,
+        IssueCmd::List(args) => crate::list::run(db, args).await,
         IssueCmd::Get { key } => crate::list::get(db, &key).await,
         keyed @ (IssueCmd::Archive { .. }
         | IssueCmd::Delete { .. }
