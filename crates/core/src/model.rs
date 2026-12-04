@@ -510,6 +510,9 @@ pub struct ResolvedPin {
     pub archived: bool,
     /// A UI route, or the external URL.
     pub route: String,
+    /// The pinned view's, project's or cycle's saved icon and palette colour; `None` for the rest.
+    pub icon: Option<String>,
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]

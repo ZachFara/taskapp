@@ -1457,6 +1457,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         const resolved = [...pins].sort((a, b) => a.position - b.position || a.id - b.id).flatMap((pin) => {
           const t = pin.target;
           let hit: [string, boolean, string] | null = null;
+          let look: { icon?: string | null; color?: string | null } = {};
           if (pin.kind === 'Issue') {
             const n = Number(/-(\d+)$/.exec(t)?.[1]);
             const i = s.issues.find((x) => x.id === n);
@@ -1464,17 +1465,20 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
           } else if (pin.kind === 'Project') {
             const p = s.projects.find((x) => x.slug === t);
             hit = p ? [p.name, p.archived_at !== null, `/project/${t}`] : null;
+            look = p ?? look;
           } else if (pin.kind === 'View') {
             const v = views.find((x) => String(x.id) === t);
             hit = v ? [v.name, false, `/view/${v.id}`] : null;
+            look = v ?? look;
           } else if (pin.kind === 'Cycle') {
             const c = cycles.find((x) => String(x.number) === t);
             hit = c ? [c.name ?? `Cycle ${c.number}`, false, `/cycles#${c.number}`] : null;
+            look = c ?? look;
           } else if (pin.kind === 'Folder') {
             const f = folders.find((x) => String(x.id) === t);
             hit = f ? [f.name, false, '/views'] : null;
           } else hit = [t, false, t];
-          return hit ? [{ pin, label: pin.title ?? hit[0], archived: hit[1], route: hit[2] }] : [];
+          return hit ? [{ pin, label: pin.title ?? hit[0], archived: hit[1], route: hit[2], icon: look.icon ?? null, color: look.color ?? null }] : [];
         });
         for (const p of [...pins]) if (!resolved.some((r) => r.pin.id === p.id)) remove(pins, p.id, 'pin');
         return resolved;

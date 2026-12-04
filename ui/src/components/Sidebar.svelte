@@ -31,6 +31,7 @@
   import { isOn, loadFeatures } from '../lib/features.svelte';
   import { loadSince, sinceCount } from '../lib/since.svelte';
   import ProjectSpark from './insights/ProjectSpark.svelte';
+  import EntityIcon from '../ui/EntityIcon.svelte';
   import IconColorPicker from './pickers/IconColorPicker.svelte';
 
   // The app passes its live route; standalone the sidebar reads the address once.
@@ -141,6 +142,8 @@
 <script module lang="ts">
   const label = (c: Cycle) => c.name ?? `${c.start_date} to ${c.end_date}`;
   // A view without its own icon shows its layout; the stored icon wins when set.
+  // A pinned view, project or cycle with no saved icon shows the default its own row shows.
+  const pinIcon = (r: ResolvedPin) => r.pin.kind === 'View' ? `icon:${LAYOUT_ICON[views.find((v) => String(v.id) === r.pin.target)?.def.layout ?? ''] ?? 'list'}` : `icon:${r.pin.kind.toLowerCase()}`;
   const LAYOUT_ICON: Record<string, string> = { List: 'list', Board: 'board', Table: 'table', Gantt: 'timeline', Calendar: 'calendar' };
 </script>
 
@@ -235,7 +238,7 @@
   {#if r.pin.kind === 'Folder'}{@render pinnedFolder(r, row)}{:else}
   <li class="row" class:archived={r.archived} transition:slide={{ duration: ms('--dur-3'), easing: cubicOut }} {...attrs('pin', 'item', r.pin.id, r.label, row)}>
     <RowActions button={false} label={`${r.label} (pinned)`} actions={rowActs({ kind: 'pin', id: r.pin.id, name: r.label })}>
-      <a class="item" class:on={route === r.route} aria-current={route === r.route ? 'page' : undefined} href={r.route} onclick={(e) => (e.preventDefault(), open(r.route))}><Icon name="pin" /><span class="t">{r.label}</span></a>
+      <a class="item" class:on={route === r.route} aria-current={route === r.route ? 'page' : undefined} href={r.route} onclick={(e) => (e.preventDefault(), open(r.route))}>{#if ['View', 'Project', 'Cycle'].includes(r.pin.kind)}<EntityIcon icon={r.icon ?? pinIcon(r)} color={r.color} size={18} />{:else}<Icon name="pin" />{/if}<span class="t">{r.label}</span></a>
     </RowActions>
   </li>
   {/if}
