@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { features } from '../../lib/features.svelte';
+import { launchRoute } from '../../lib/tabs.svelte';
 import { changeToasts } from '../../lib/changeToasts.svelte';
 import { initTheme, setTheme } from '../../lib/theme.svelte';
 import { tooltips } from '../../lib/tooltips.svelte';
@@ -91,6 +93,16 @@ describe('General', () => {
     await pick(target, 'Launch page', 'Pinned');
     expect(localStorage.getItem('cairn.launchPage')).toBe('/pinned');
     localStorage.removeItem('cairn.launchPage');
+  });
+
+  it('a launch page that is switched off falls back to the first page on, and is not offered', async () => {
+    features.today = false;
+    features.since = false;
+    expect(launchRoute()).toBe('/pinned');
+    const { target } = await mountSettings(General);
+    expect(field(target, 'Launch page').textContent).toContain('Pinned');
+    features.today = features.since = true;
+    expect(launchRoute()).toBe('/today');
   });
 
   it('Show tooltips is off by default; switching it on applies at once and is remembered on this device', async () => {
