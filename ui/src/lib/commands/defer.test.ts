@@ -22,8 +22,8 @@ describe('issue.defer', () => {
     expect((await api.issues.get(issue.id)).hidden_until).toBeNull();
   });
 
-  it('belongs to the process_inbox feature, like the Tickler page', () => {
+  it('belongs to the process_inbox feature; the Tickler page has its own switch', () => {
     expect(featureOfCommand('issue.defer')).toBe('process_inbox');
-    expect(featureOfCommand('nav.tickler')).toBe('process_inbox');
+    expect(featureOfCommand('nav.tickler')).toBe('tickler');
   });
 });

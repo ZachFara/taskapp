@@ -28,7 +28,7 @@
   import { decisions, openDecisions, watchDecisions } from '../lib/decisions.svelte';
   import { labelFor } from '../lib/commands';
   import { shortcutFor } from '../lib/commands';
-  import { isOn, loadFeatures } from '../lib/features.svelte';
+  import { isOn, loadFeatures, type Feature } from '../lib/features.svelte';
   import { loadSince, sinceCount } from '../lib/since.svelte';
   import ProjectSpark from './insights/ProjectSpark.svelte';
   import EntityIcon from '../ui/EntityIcon.svelte';
@@ -48,6 +48,7 @@
   onMount(loadFeatures);
   // Coming back to the window is when work by AI may have landed.
   onMount(() => (loadSince(), addEventListener('focus', loadSince), () => removeEventListener('focus', loadSince)));
+  const moreOn = $derived((['process_inbox', 'time_blocking', 'next_actions', 'tickler', 'goals', 'waiting', 'events', 'cycles'] as Feature[]).some(isOn));
   const waiting = $derived(openDecisions());
   const blocking = $derived(waiting.filter((d) => d.mode === 'blocking').length);
 
@@ -288,33 +289,40 @@
 <nav aria-label="Sidebar" data-on-frame use:dragRows={dragOpts} ondragstart={(e) => e.preventDefault()}>
   {#if error}<p role="alert" class="error">{error}</p>{/if}
 
+  {#if isOn('today') || isOn('since')}
   <ul class="top">
-    <li>{@render navLink('/today', 'sun', 'Today', 'nav.today', route === '/today')}</li>
+    {#if isOn('today')}<li>{@render navLink('/today', 'sun', 'Today', 'nav.today', route === '/today')}</li>{/if}
     {#if isOn('since')}<li>{@render navLink('/since', 'undo', 'Since you looked', 'nav.since', route === '/since', sinceCount.n ? { n: sinceCount.n, urgent: 0, what: 'changed by AI' } : undefined)}</li>{/if}
   </ul>
+  {/if}
 
-  {#if pins.length}
+  {#if pins.length && isOn('pinned')}
     <section aria-label="Pinned">
       {@render head('pinned', 'Pinned', pins.length, 'pin')}
       <Collapse open={!closed.pinned}>{@render rowsOf('pin', pinRows, pinLeaf)}</Collapse>
     </section>
   {/if}
 
+  {#if isOn('views')}
   <section aria-label="Views">
     {@render head('views', 'Views', views.length, 'view')}
     <Collapse open={!closed.views}>
       {#if sidebarPrefs.showViews}{@render rowsOf('view', viewRows, viewLeaf)}{:else}{@render short(usedViews, viewLeaf, allViews)}{/if}
     </Collapse>
   </section>
+  {/if}
 
+  {#if isOn('projects')}
   <section aria-label="Projects">
     {@render head('projects', 'Projects', projects.length, 'project')}
     <Collapse open={!closed.projects}>
       {#if sidebarPrefs.showProjects}{@render rowsOf('project', projectRows, projectLeaf, allProjects)}{:else}{@render short(shortProjects, projectLeaf, allProjects)}{/if}
     </Collapse>
   </section>
+  {/if}
 
   <!-- Pages used now and then fold here; every one is also in the command menu. -->
+  {#if moreOn}
   <section aria-label="More">
     <div class="row">
       <button class="head" type="button" aria-expanded={!closed.more} onclick={() => (closed.more = !closed.more)}>
@@ -326,7 +334,7 @@
         {#if isOn('process_inbox')}<li>{@render navLink('/process', 'inbox', 'Process Inbox', 'nav.process', route === '/process')}</li>{/if}
         {#if isOn('time_blocking')}<li>{@render navLink('/plan', 'clock', 'Today plan', 'nav.plan', route === '/plan')}</li>{/if}
         {#if isOn('next_actions')}<li>{@render navLink('/next', 'flag', 'Next actions', 'nav.next', route === '/next')}</li>{/if}
-        {#if isOn('process_inbox')}<li>{@render navLink('/tickler', 'clock', 'Tickler', 'nav.tickler', route === '/tickler')}</li>{/if}
+        {#if isOn('tickler')}<li>{@render navLink('/tickler', 'clock', 'Tickler', 'nav.tickler', route === '/tickler')}</li>{/if}
         {#if isOn('goals')}<li>{@render navLink('/goals', 'target', 'Goals', 'nav.goals', route === '/goals' || route.startsWith('/goal/'))}</li>{/if}
         {#if isOn('waiting')}<li>{@render navLink('/waiting', 'clock', 'Waiting for', 'nav.waiting', route === '/waiting')}</li>{/if}
         {#if isOn('events')}<li>{@render navLink('/events', 'calendar', 'Events', 'nav.events', route === '/events' || route.startsWith('/event/'))}</li>{/if}
@@ -334,6 +342,7 @@
       </ul>
     </Collapse>
   </section>
+  {/if}
 
   <section class="bottom" aria-label="Review">
     <h2 class="cap">Review</h2>
@@ -341,7 +350,7 @@
       {#if isOn('weekly_review')}<li>{@render navLink('/review', 'check', 'Weekly review', 'nav.review', route === '/review')}</li>{/if}
       {#if isOn('dashboard')}<li>{@render navLink('/dashboard', 'chart', 'Dashboard', 'nav.dashboard', route === '/dashboard')}</li>{/if}
       {#if isOn('decisions')}<li>{@render navLink('/decisions', 'chat', 'Decisions', 'nav.decisions', route === '/decisions', waiting.length > 0 && !decisions.error ? { n: waiting.length, urgent: blocking } : undefined)}</li>{/if}
-      <li>{@render navLink('/archive', 'archive', 'Archive', 'nav.archive', route === '/archive')}</li>
+      {#if isOn('archive')}<li>{@render navLink('/archive', 'archive', 'Archive', 'nav.archive', route === '/archive')}</li>{/if}
       <li>{@render navLink('/settings/general', 'settings', 'Settings', 'nav.settings', route.startsWith('/settings'))}</li>
     </ul>
   </section>

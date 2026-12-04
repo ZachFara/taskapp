@@ -12,6 +12,7 @@
   import { setTooltips, tooltips } from '../../lib/tooltips.svelte';
   import { changeToasts, setChangeToasts } from '../../lib/changeToasts.svelte';
   import Switch from '../../ui/Switch.svelte';
+  import { isOn } from '../../lib/features.svelte';
   import { launchRoute, setLaunchRoute } from '../../lib/tabs.svelte';
   import { views } from '../../lib/stores.svelte';
   import { estimationItems, scaleItems } from '../insights/estimation';
@@ -39,8 +40,8 @@
     { value: 'slow', label: 'Slow' },
   ];
   const launchItems = $derived([
-    { value: '/today', label: 'Today' },
-    { value: '/pinned', label: 'Pinned' },
+    ...(isOn('today') ? [{ value: '/today', label: 'Today' }] : []),
+    ...(isOn('pinned') ? [{ value: '/pinned', label: 'Pinned' }] : []),
     ...views.map((v) => ({ value: `/view/${v.id}`, label: v.name })),
   ]);
   let launch = $state(launchRoute());

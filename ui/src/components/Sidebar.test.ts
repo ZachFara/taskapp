@@ -7,6 +7,7 @@ import { refreshAll } from '../lib/stores.svelte';
 import { rowUi } from '../lib/rowUi.svelte';
 import { sidebarPrefs, viewUse } from '../lib/sidebarPrefs.svelte';
 import Sidebar from './Sidebar.svelte';
+import { FEATURES, features, type Feature } from '../lib/features.svelte';
 import { setTooltips } from '../lib/tooltips.svelte';
 
 const def = { filter: null, sorts: [], group_by: null, layout: 'List' as const, columns: [], include_archived: false };
@@ -343,6 +344,38 @@ describe('Sidebar without an inbox', () => {
     expect(links).not.toContain('Inbox');
     expect(links).not.toContain('My issues');
     expect(links[0]).toBe('Today');
+  });
+});
+
+describe('Sidebar switches', () => {
+  const names = () => [...document.querySelectorAll('nav a')].map((a) => a.textContent?.trim());
+  const more = async () => (document.querySelector<HTMLElement>('nav section[aria-label="More"] button.head')?.click(), await settle());
+  const section = (label: string) => document.querySelector(`nav section[aria-label="${label}"]`);
+  // Sidebar loads the switches from settings on mount, so a test sets them there.
+  const set = (api: Api, on: boolean, ...fs: Feature[]) => Promise.all(fs.map((f) => api.settings.set(FEATURES.find((x) => x.name === f)!.key, on)));
+  afterEach(() => FEATURES.forEach((f) => (features[f.name] = f.name !== 'shutdown')));
+
+  it('each switch hides its row or section', async () => {
+    const api = createMockApi(seed);
+    await api.pins.pin('View', '1', 'One');
+    await open(api);
+    await more();
+    expect(names()).toEqual(expect.arrayContaining(['Today', 'Tickler', 'Archive']));
+    for (const l of ['Pinned', 'Views', 'Projects', 'More']) expect(section(l), l).not.toBeNull();
+    unmount(app);
+    await set(api, false, 'today', 'tickler', 'archive', 'pinned', 'views', 'projects');
+    await open(api);
+    await more();
+    for (const l of ['Today', 'Tickler', 'Archive']) expect(names(), l).not.toContain(l);
+    for (const l of ['Pinned', 'Views', 'Projects']) expect(section(l), l).toBeNull();
+    expect(names()).toContain('Settings');
+  });
+
+  it('More hides when every page under it is off', async () => {
+    const api = createMockApi(seed);
+    await set(api, false, 'process_inbox', 'time_blocking', 'next_actions', 'tickler', 'goals', 'waiting', 'events', 'cycles');
+    await open(api);
+    expect(section('More')).toBeNull();
   });
 });
 

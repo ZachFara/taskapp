@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, setContext, tick, untrack } from 'svelte';
   import { matchRoute, navigate } from './routes';
-  import { FEATURES, isOn, ROUTES } from '../lib/features.svelte';
+  import { FEATURES, isOn, loadFeatures, ROUTES } from '../lib/features.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import { api } from '../lib/api';
   import { attachKeys, type Ctx, type Layout } from '../lib/commands';
@@ -30,6 +30,7 @@
   import { watchDockBadge } from '../lib/dockBadge.svelte';
   import { setWindowTitle } from '../lib/windowChrome';
 
+  const launching = location.pathname === '/';
   let path = $state(startRoute(location.pathname));
   if (path !== location.pathname) history.replaceState(null, '', path);
   // Going to '/' (Restore, Done in Process Inbox) lands on the launch page.
@@ -48,6 +49,9 @@
   const Page = $derived(match?.component);
   // A page whose feature is switched off says so instead of opening.
   const off = $derived(FEATURES.find((f) => f.name === ROUTES['/' + path.split('/')[1]] && !isOn(f.name)));
+
+  // Features load after the first paint; a launch page that turns out to be switched off gives way to the first one on.
+  onMount(() => void loadFeatures().then(() => launching && off && navigate('/')));
 
   // 'loading' draws nothing, so a set-up workspace never flashes the setup screen.
   let setup = $state<'loading' | 'needed' | 'done'>('loading');

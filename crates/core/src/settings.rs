@@ -111,6 +111,12 @@ pub const FEATURES: &[(&str, &str)] = &[
     ("contexts", "feature_contexts"),
     ("dock_badge", "feature_dock_badge"),
     ("since", "feature_since"),
+    ("today", "feature_today"),
+    ("pinned", "feature_pinned"),
+    ("views", "feature_views"),
+    ("projects", "feature_projects"),
+    ("tickler", "feature_tickler"),
+    ("archive", "feature_archive"),
 ];
 
 /// Switches that start off; a never-written one is off.

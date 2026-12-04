@@ -138,6 +138,14 @@ describe('sidebar and frame', () => {
     expect(location.pathname).toBe('/view/1');
   });
 
+  it('opening on / with Today switched off lands on the first page still on', async () => {
+    const base = createMockApi();
+    await open('/', { settings: { ...base.settings, get: async (k: string) => (k === 'feature_today' ? false : base.settings.get(k)) } });
+    await settle();
+    expect(location.pathname).toBe('/since');
+    features.today = true;
+  });
+
   it('the Settings breadcrumb goes to the General page', async () => {
     await open('/settings/labels');
     expect(q('header.topbar nav[aria-label=Breadcrumb] a')!.getAttribute('href')).toBe('/settings/general');

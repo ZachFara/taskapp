@@ -1,4 +1,5 @@
 import { api } from './api';
+import { featureOfCommand, isOn } from './features.svelte';
 import { commandById, type Ctx } from './commands/registry';
 import { navigate } from '../app/routes';
 import { SECTION, type Kind, type Move, type Target } from './rowActions';
@@ -60,7 +61,7 @@ function moveMenu(t: Target): RowAction {
 
 /** The actions a row of this entity offers, each one a registry command run with the row as its target. */
 export function rowActs(t: Target, pinned = false): RowAction[] {
-  const acts = ACTIONS[t.kind].map((id) => {
+  const acts = ACTIONS[t.kind].filter((id) => { const f = featureOfCommand(id); return !f || isOn(f); }).map((id) => {
     const verb = id.split('.')[1];
     const label = verb === 'pin' ? `${pinned ? 'Unpin' : 'Pin'} ${t.name}` : `${VERB[verb]} ${t.name}`;
     return { id, label, icon: commandById(id)?.icon ?? 'more', danger: verb === 'delete', run: () => runRow(id, t) };
