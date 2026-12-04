@@ -364,6 +364,8 @@ fn fixed_col(entity: ViewEntity, x: FixedField) -> Result<Col> {
             "(SELECT status_id FROM projects WHERE id = issues.project_id)",
             false,
         ),
+        FixedField::CreatedBy => return Ok(Col::fixed(&made_by("ASC", false), false)),
+        FixedField::ChangedBy => return Ok(Col::fixed(&made_by("DESC", false), false)),
         FixedField::Label
         | FixedField::Checklist
         | FixedField::RelationKind
@@ -376,6 +378,22 @@ fn fixed_col(entity: ViewEntity, x: FixedField) -> Result<Col> {
         }
     };
     Ok(Col::fixed(sql, text))
+}
+
+/// Who made an issue's first (`ASC`) or latest (`DESC`) change: You, AI or Imported. `named` puts the AI's name,
+/// when it gave one, in place of AI. The app, its undo and Cairn itself count as you.
+fn made_by(order: &str, named: bool) -> String {
+    let ai = if named {
+        "COALESCE(c.agent, 'AI')"
+    } else {
+        "'AI'"
+    };
+    format!(
+        "(SELECT CASE WHEN c.source IN ('\"Agent\"', '\"Cli\"') THEN {ai}
+           WHEN c.source IN ('\"RemindersImport\"', '\"Migration\"') THEN 'Imported' ELSE 'You' END
+         FROM changes c WHERE c.entity IN ('issue', 'row:issues') AND c.entity_id = CAST(issues.id AS TEXT)
+         ORDER BY c.id {order} LIMIT 1)"
+    )
 }
 
 fn unsortable(x: FixedField) -> Error {
@@ -634,13 +652,18 @@ pub async fn stats(db: &Db, def: &ViewDef) -> Result<Vec<IssueStats>> {
     )?;
     let sql = sql.replacen(
         &format!("SELECT {} FROM", issues::ISSUE_COLS),
-        "SELECT issues.id,
+        &format!(
+            "SELECT issues.id,
            (SELECT COUNT(*) FROM issues c WHERE c.parent_id = issues.id AND c.archived_at IS NULL),
            (SELECT COUNT(*) FROM issues c JOIN statuses st ON st.id = c.status_id
               WHERE c.parent_id = issues.id AND c.archived_at IS NULL AND st.category = 'completed'),
            (SELECT COUNT(*) FROM relations r WHERE r.from_id = issues.id OR r.to_id = issues.id),
-           (SELECT COUNT(*) FROM comments c WHERE c.issue_id = issues.id)
+           (SELECT COUNT(*) FROM comments c WHERE c.issue_id = issues.id),
+           {}, {}
          FROM",
+            made_by("ASC", true),
+            made_by("DESC", true)
+        ),
         1,
     );
     let mut q = sqlx::query(&sql);
@@ -657,6 +680,8 @@ pub async fn stats(db: &Db, def: &ViewDef) -> Result<Vec<IssueStats>> {
                 sub_done: r.try_get(2)?,
                 relations: r.try_get(3)?,
                 comments: r.try_get(4)?,
+                created_by: r.try_get(5)?,
+                changed_by: r.try_get(6)?,
             })
         })
         .collect()

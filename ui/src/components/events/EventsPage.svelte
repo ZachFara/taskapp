@@ -9,11 +9,13 @@
   import Button from '../../ui/Button.svelte';
   import EmptyState from '../../ui/EmptyState.svelte';
   import EntityIcon from '../../ui/EntityIcon.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import GroupHeader from '../../ui/GroupHeader.svelte';
   import ContextMenu from '../../ui/ContextMenu.svelte';
   import ListRow from '../../ui/ListRow.svelte';
   import MenuItem from '../../ui/MenuItem.svelte';
   import PageHeader from '../../ui/PageHeader.svelte';
+  import { announce } from '../undoState.svelte';
   import { workspaceZone } from '../views/dates';
   import EventForm from './EventForm.svelte';
   import { dayHeading, endDay, startDay, timeSpan } from './format';
@@ -66,6 +68,7 @@
 
   async function remove(e: Event) {
     await api.events.delete(e.id);
+    announce(`Deleted ${e.title}`);
     target = null;
     await load();
   }
@@ -128,7 +131,7 @@
           <h3>Upcoming</h3>
           {#if upcoming.length}{@render days(upcoming)}{:else}<p class="none">Nothing coming up.</p>{/if}
           {#if past.length}
-            <h3><button type="button" class="toggle" aria-expanded={showPast} onclick={() => (showPast = !showPast)}>Past ({past.length})</button></h3>
+            <h3><button type="button" class="toggle" aria-expanded={showPast} onclick={() => (showPast = !showPast)}><span class="chev" data-open={showPast}><Icon name="chevron-down" size={12} /></span> Past ({past.length})</button></h3>
             {#if showPast}{@render days(past)}{/if}
           {/if}
         {/if}
@@ -154,5 +157,7 @@
   .count { margin-left: auto; }
   .none { color: var(--muted); }
   h3 { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: var(--s-5) 0 0; }
-  .toggle { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+  .chev { display: inline-flex; vertical-align: middle; transition: transform var(--dur-2) var(--ease); }
+  .chev[data-open='false'] { transform: rotate(-90deg); }
+  .toggle { cursor: pointer; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
 </style>

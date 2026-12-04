@@ -126,6 +126,14 @@ describe('CommandPalette', () => {
     expect(rows()).toEqual([expect.stringContaining('Alpha'), expect.stringContaining('Beta')]);
   });
 
+  it('Escape on a page opened by its key closes the menu instead of showing the command list', async () => {
+    unmount(app!);
+    app = mount(CommandPalette, { target: document.body, props: { onclose, oncreate, page: 'test.page' } });
+    await settle();
+    press('Escape');
+    await vi.waitFor(() => expect(onclose).toHaveBeenCalledTimes(1));
+  });
+
   it('a page row with an entity draws that icon in its colour', async () => {
     unmount(app!);
     app = mount(CommandPalette, { target: document.body, props: { onclose, oncreate, page: 'test.marks' } });
@@ -287,6 +295,15 @@ describe('CommandPalette', () => {
     await type('cras');
     expect(document.querySelector('[role=group]')?.getAttribute('aria-label')).toBe('Issues');
     expect(document.querySelector('[role=group][aria-label=Issues]')?.textContent).toContain(i.key);
+  });
+
+  it('a_typed_command_name_ranks_above_issue_matches', async () => {
+    await api.issues.create({ title: 'Zebra stripes crash' });
+    await type('zebra');
+    expect(rows()[0].trim()).toMatch(/^Zebra/);
+    expect(rows()[0]).not.toContain('crash');
+    await type('zebra stripes');
+    expect(rows()[0]).toContain('Zebra stripes crash');
   });
 
   it('the_root_offers_search_issues_and_running_it_gives_an_issues_only_search', async () => {

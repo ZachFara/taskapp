@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { api } from '../../lib/api';
   import type { Project } from '../../lib/bindings';
   import Button from '../../ui/Button.svelte';
@@ -22,6 +23,9 @@
   let name = $state('');
   let editingDesc = $state(false);
   let desc = $state('');
+  let more = $state(false);
+  // shortcut: a length guess, not a measurement of the rendered lines; measure if long short texts clip.
+  const long = $derived((project.description ?? '').length > 400 || (project.description ?? '').split('\n').length > 6);
   $effect(() => {
     if (renaming) name = project.name;
   });
@@ -72,15 +76,21 @@
 
     {#if editingDesc}
       <form class="descform" onsubmit={saveDescription}>
-        <TextArea label="Description" images bind:value={desc} />
-        <Button variant="primary" type="submit">Save</Button>
+        <TextArea label="Description" images rows={Math.min(20, Math.max(4, desc.split('\n').length + 1))} bind:value={desc}>
+          {#snippet actions()}
+            <span class="push"></span>
+            <Button onclick={() => (editingDesc = false)}>Cancel</Button>
+            <Button variant="primary" type="submit">Save</Button>
+          {/snippet}
+        </TextArea>
       </form>
     {:else if project.description}
       <!-- Clicking the text edits it (links still open); the keyboard path is the "Edit project description" command. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="desc md" data-testid="description" use:openLinks use:images={project.description}
+      <div class="desc md" class:clamp={long && !more} data-testid="description" use:openLinks use:images={project.description}
         onclick={(e) => { if (!(e.target as Element).closest('a')) dispatchEvent(new Event('command:project.description.edit')); }}
       >{@html renderMarkdown(project.description)}</div>
+      {#if long}<div><Button variant="quiet" onclick={() => (more = !more)}>{more ? 'Show less' : 'Show more'}</Button></div>{/if}
     {:else}
       <div><Button icon="plus" onclick={() => { desc = ''; editingDesc = true; }}>Add description</Button></div>
     {/if}
@@ -109,19 +119,22 @@
     {#snippet trigger(props)}
       <button {...props} type="button" class="date" class:unset={!project[field]} aria-label={label}>{humanDate(project[field], new Date(), empty)}</button>
     {/snippet}
-    <TextInput label="{label} value" type="date" value={project[field] ?? ''} oninput={(e) => saveDate(field, (e.currentTarget as HTMLInputElement).value)} />
+    <span style="display: contents" use:dateCommit={(v) => saveDate(field, v)}><TextInput label="{label} value" type="date" value={project[field] ?? ''} /></span>
   </Popover>
 {/snippet}
 
 <style>
-  .hero { position: relative; display: flex; gap: var(--s-9); align-items: flex-start; justify-content: space-between; padding: var(--s-8) var(--s-7); border-bottom: 1px solid var(--border); background: var(--band-1); overflow: hidden; }
+  .hero { position: relative; display: flex; flex-wrap: wrap; gap: var(--s-8); align-items: flex-start; justify-content: space-between; padding: var(--s-7); border-bottom: 1px solid var(--border); background: var(--band-1); overflow: hidden; }
   .art { position: absolute; right: var(--s-7); top: calc(var(--s-8) * -1); color: var(--band-3); opacity: 0.7; pointer-events: none; }
-  .main { position: relative; display: grid; gap: var(--s-6); max-width: 64ch; flex: 1; }
+  .main { position: relative; display: grid; gap: var(--s-5); min-width: 0; flex: 1 1 14em; }
   .title { display: flex; align-items: center; gap: var(--s-5); }
   h2 { font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.03em; line-height: var(--lh-tight); }
   .desc { font-size: var(--fs-lg); line-height: var(--lh-body); cursor: text; }
   form { display: flex; gap: var(--s-4); align-items: center; }
-  .descform { align-items: flex-start; flex-direction: column; }
+  .descform { display: grid; }
+  .descform :global(.wrap) { width: 100%; }
+  .push { flex: 1; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
   .facts { position: relative; --chart-bg: var(--band-1); display: grid; gap: var(--s-5); min-width: 280px; margin: 0; }
   dt { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--band-count); margin-bottom: var(--s-2); }
   dd { margin: 0; }

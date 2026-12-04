@@ -375,14 +375,20 @@ async fn parent_cycles_are_rejected() -> R {
 }
 
 #[tokio::test]
-async fn key_resolves_by_number_under_any_prefix() -> R {
+async fn key_with_another_prefix_is_refused_naming_the_right_one() -> R {
     let db = Db::open_in_memory().await?;
     let a = issues::create(&db, new("a"), ChangeSource::Ui).await?;
-    assert_eq!(issues::get_by_key(&db, "XY-1").await?.id, a.id);
+    // A typo in the prefix must not open the issue that happens to have the same number.
+    let got = issues::get_by_key(&db, "NOPE-1").await;
+    let Err(Error::NotFound(msg)) = got else {
+        panic!("expected NotFound, got {got:?}");
+    };
+    assert!(msg.contains("NOPE-1") && msg.contains("ABC-"), "{msg}");
     taskapp_core::settings::set(&db, "issue_prefix", &"XY").await?;
-    assert_eq!(issues::get_by_key(&db, "ABC-1").await?.id, a.id);
+    assert_eq!(issues::get_by_key(&db, "XY-1").await?.id, a.id);
+    assert!(issues::get_by_key(&db, "ABC-1").await.is_err());
     // The prefix is case-insensitive, as the display is upper case.
-    assert_eq!(issues::get_by_key(&db, "ab-1").await?.id, a.id);
+    assert_eq!(issues::get_by_key(&db, "xy-1").await?.id, a.id);
     Ok(())
 }
 

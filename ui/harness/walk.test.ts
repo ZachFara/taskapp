@@ -205,7 +205,7 @@ describe('walk', { timeout: 20_000 }, () => {
   });
 
   it('W1 a custom property switched on in Display shows in the list, board and table', async () => {
-    await open();
+    await open('/view/1', { width: 1600, height: 900 }); // five columns need the room; the list drops the last one below it
     await page.getByRole('button', { name: 'Display' }).click();
     const panel = page.getByRole('group', { name: 'Display options' });
     await pw(panel.getByRole('switch', { name: 'Show Area' })).toBeVisible();
@@ -231,14 +231,14 @@ describe('walk', { timeout: 20_000 }, () => {
     // Away from the template and back.
     await page.getByRole('tab', { name: 'List' }).click();
     await page.waitForTimeout(600);
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.locator('button[aria-label="More"]').click();
     await page.getByRole('menuitem', { name: 'Reset to template' }).click();
     await pw(page.getByRole('tab', { name: 'Board' })).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.locator('button[aria-label="More"]').click();
     await page.getByRole('menuitem', { name: 'New view...' }).click();
     await pw(page.getByRole('dialog', { name: 'New view' }).getByRole('button', { name: /Copy of current view/ })).toBeVisible();
     await press('Escape');
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.locator('button[aria-label="More"]').click();
     await page.getByRole('menuitem', { name: 'Save as template' }).click();
     // In-app navigation: a reload would reset the mock.
     await page.evaluate(() => { history.pushState(null, '', '/views'); dispatchEvent(new PopStateEvent('popstate')); });
@@ -380,12 +380,15 @@ describe('walk', { timeout: 20_000 }, () => {
   });
 
   it('DASH the dashboard opens from the sidebar, a card hides, and the Settings switch removes the page', async () => {
-    await open('/my');
+    await open('/today');
     await page.getByRole('link', { name: 'Dashboard' }).click();
     await pw(page.getByRole('region', { name: 'Summary' })).toBeVisible();
     await pw(page.getByRole('region', { name: 'Burn-up' })).toBeVisible();
-    await pw(page.getByRole('region', { name: 'Stale' })).toBeVisible();
+    // The mock has nothing stale, so the card stays hidden until Show empty cards is on.
+    await pw(page.getByRole('region', { name: 'Stale' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Cards' }).click();
+    await page.getByRole('checkbox', { name: 'Show empty cards' }).click();
+    await pw(page.getByRole('region', { name: 'Stale' })).toBeVisible();
     await page.getByRole('checkbox', { name: 'Burn-up' }).click();
     await pw(page.getByRole('region', { name: 'Burn-up' })).toHaveCount(0);
     await open('/settings/features');
@@ -405,7 +408,7 @@ describe('walk', { timeout: 20_000 }, () => {
   });
 
   it('REVIEW the weekly review walks its seven steps, records the day, and the Dashboard card shows it', async () => {
-    await open('/my');
+    await open('/today');
     await page.getByRole('link', { name: 'Weekly review' }).click();
     await pw(page.getByRole('heading', { name: 'Inbox to zero' })).toBeVisible();
     for (let i = 0; i < 7; i++) {
@@ -449,7 +452,8 @@ describe('walk', { timeout: 20_000 }, () => {
   });
 
   it('PROCESS the Inbox page opens from the sidebar, a key and a button clear issues, typing never fires a key, and the switch removes it', async () => {
-    await open('/my');
+    await open('/today');
+    await page.getByRole('button', { name: 'More', exact: true }).click(); // the Inbox page folds under More
     await page.getByRole('link', { name: 'Process Inbox' }).click();
     const title = page.getByRole('textbox', { name: 'Title' });
     await pw(title).toBeVisible();
@@ -560,7 +564,7 @@ describe('walk', { timeout: 20_000 }, () => {
 
 describe('Shutdown ritual', () => {
   it('turns on from the command menu, then finishes the day from the checklist', async () => {
-    await open('/my');
+    await open('/today');
     await press('Meta+k');
     await page.keyboard.type('Shutdown ritual');
     await press('Enter');

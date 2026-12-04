@@ -2,8 +2,8 @@ import { isOn, type Feature } from '../../lib/features.svelte';
 import { CARDS } from './cards';
 
 const KEY = 'cairn.dashboard';
-type Saved = { range: string; from: string; to: string; measure: 'Count' | 'Points'; order: string[]; hidden: string[] };
-const FRESH: Saved = { range: 'week', from: '', to: '', measure: 'Count', order: [], hidden: [] };
+type Saved = { range: string; from: string; to: string; measure: 'Count' | 'Points'; order: string[]; hidden: string[]; showEmpty: boolean };
+const FRESH: Saved = { range: 'week', from: '', to: '', measure: 'Count', order: [], hidden: [], showEmpty: false };
 
 function read(): Saved {
   try {
@@ -26,9 +26,9 @@ const readId = (k: string) => {
 export const dashboard = $state({ ...read(), project: readId('project'), label: readId('label') });
 
 function save() {
-  const { range, from, to, measure, order, hidden } = dashboard;
+  const { range, from, to, measure, order, hidden, showEmpty } = dashboard;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ range, from, to, measure, order, hidden }));
+    localStorage.setItem(KEY, JSON.stringify({ range, from, to, measure, order, hidden, showEmpty }));
   } catch {
     /* private window: the choice applies, it is just not remembered */
   }

@@ -36,11 +36,13 @@ export function timelines(issues: Issue[], changes: Change[], statuses: Status[]
   const cat = (id: number): Cat => statuses.find((s) => s.id === id)?.category ?? 'Backlog';
   const field = { points: 'points', time: 'estimate_minutes', count: '' }[measure];
   const mine = changes
-    .filter((c) => c.entity === 'issue' && (c.field === 'status_id' || c.field === 'cycle_id' || c.field === field))
+    .filter((c) => c.entity === 'issue' && (c.field === 'status_id' || c.field === 'cycle_id' || c.field === 'key' || c.field === field))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id - b.id);
   return issues.map((i) => {
     const of = (f: string) => mine.filter((c) => c.entity_id === String(i.id) && c.field === f);
-    const [status, value, moves] = [of('status_id'), of(field), of('cycle_id')];
+    // Creation records its rows (the key last) first: they are the starting state, not a move (core: insights::timeline_of).
+    const made = of('key')[0]?.id ?? -Infinity;
+    const [status, value, moves] = [of('status_id'), of(field), of('cycle_id').filter((c) => c.id > made)];
     const inCycle = (v: unknown) => !cycle || v === cycle.id;
     const cats: [string, Cat][] = status.flatMap((c) => (typeof c.new_value === 'number' ? [[key(c.at), cat(c.new_value)] as [string, Cat]] : []));
     const cat0 = cat(typeof status[0]?.old_value === 'number' ? status[0].old_value : i.status_id);
@@ -108,16 +110,18 @@ export function series(tls: Timeline[], measure: Measure, from: string, to: stri
   return { days, ...(exact && !long ? { steps: steps(exact, tz, from, to) } : {}), measure, from, to };
 }
 
-/** Weeks start on Monday. Spans are cycles that have started (last `n`), else the last `n` weeks. */
+/** Spans are cycles that have started (last `n`), else the last `n` weeks. */
 export function velocity(tls: Timeline[], spans: { start: string; end: string; label: string }[]): VelocityPeriod[] {
   return spans.map(({ start, end, label }) => ({ start, end, label, completed: Math.max(0, totals(tls, end)[2] - totals(tls, addDays(start, -1))[2]) }));
 }
 
-export function weekSpans(today: string, n: number) {
-  const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+/** Weeks before the scope's first issue are left out, as in the engine. */
+export function weekSpans(today: string, n: number, monday: boolean, tls: Timeline[]) {
+  const first = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + (monday ? 6 : 0)) % 7));
+  const born = tls.length ? tls.map((t) => t.created.slice(0, 10)).sort()[0] : '';
   return Array.from({ length: n }, (_, k) => {
-    const start = addDays(monday, -7 * (n - 1 - k));
+    const start = addDays(first, -7 * (n - 1 - k));
     const [, m, d] = start.split('-').map(Number);
     return { start, end: addDays(start, 6), label: `Week of ${MONTHS[m - 1]} ${d}` };
-  });
+  }).filter((w) => w.end >= born);
 }

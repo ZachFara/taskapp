@@ -189,6 +189,7 @@
   .table { width: 100%; border-collapse: collapse; }
   th { text-align: left; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border); }
   td { height: var(--row-h); padding: 0 var(--s-4); border-bottom: 1px solid var(--border); }
+  td:not(:first-child) { white-space: nowrap; }
   tbody tr:hover { background: var(--active); }
   .name { display: inline-flex; align-items: center; gap: var(--s-4); font-weight: 600; color: inherit; text-decoration: none; }
   .prog { display: inline-flex; white-space: nowrap; align-items: center; gap: var(--s-4); }

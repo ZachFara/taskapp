@@ -25,10 +25,7 @@ describe('FocusPage', () => {
     await tick();
     flushSync();
     expect(text()).toContain(issue.title);
-    expect(text()).toContain('Start');
-    [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Start')?.click();
-    await tick();
-    flushSync();
+    // Opening focus starts the timer by itself.
     expect(await api.focus.running()).toMatchObject({ issue_id: issue.id, ended_at: null });
     expect(text()).toContain('Pause');
     [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Pause')?.click();

@@ -6,6 +6,7 @@ defineCommand({
   label: 'Set cycle goal…',
   icon: 'cycle',
   group: 'Cycle',
+  when: (ctx) => ctx.route === '/cycles', // the retrospective lives on the Cycles page
   noShortcutReason: 'reached from the command menu and the retrospective field',
   keywords: ['retrospective', 'goal', 'planning'],
   page: (ctx) => ({

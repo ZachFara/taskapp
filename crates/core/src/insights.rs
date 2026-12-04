@@ -10,7 +10,8 @@ use sqlx::Row;
 
 use crate::{
     Db, Error, Measure, ProgressDay, ProgressScope, ProgressSeries, ProgressStep, Result,
-    StatusCategory, VelocityPeriod, cycles, projects, statuses::parse_category, views, workspace,
+    StatusCategory, VelocityPeriod, cycles, projects, settings, statuses::parse_category, views,
+    workspace,
 };
 
 const MAX_DAYS: i64 = 1100;
@@ -459,11 +460,20 @@ pub async fn velocity_on(
         .collect();
     cs.sort_by_key(|c| c.number);
     let spans: Vec<(NaiveDate, NaiveDate, String)> = if cycles::list(db).await?.is_empty() {
-        let monday = today - Duration::days(i64::from(today.weekday().num_days_from_monday()));
+        let monday = settings::get::<String>(db, "week_start").await?.as_deref() == Some("monday");
+        let back = if monday {
+            today.weekday().num_days_from_monday()
+        } else {
+            today.weekday().num_days_from_sunday()
+        };
+        let first_week = today - Duration::days(i64::from(back));
+        // Weeks before the scope's first issue are no data, not zeros: they would drag the average down.
+        let born = tls.iter().map(|t| local(t.created, tz)).min();
         (0..i64::from(periods))
             .rev()
-            .map(|k| {
-                let start = monday - Duration::days(7 * k);
+            .map(|k| first_week - Duration::days(7 * k))
+            .filter(|start| born.is_none_or(|b| *start + Duration::days(6) >= b))
+            .map(|start| {
                 (
                     start,
                     start + Duration::days(6),

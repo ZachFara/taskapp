@@ -121,3 +121,18 @@ async fn a_cycle_counts_only_its_members_and_an_unknown_one_is_not_found() -> R 
     assert!(matches!(missing, Err(Error::NotFound(_))));
     Ok(())
 }
+
+#[tokio::test]
+async fn someday_issues_are_not_open_work() -> R {
+    let db = world(12, 5).await?;
+    // Status 1 (Backlog) stands in for a Someday status: two issues move there and it takes the name.
+    sqlx::query("UPDATE statuses SET name = 'Someday' WHERE id = 1")
+        .execute(&db.pool)
+        .await?;
+    sqlx::query("UPDATE issues SET status_id = 1 WHERE id IN (SELECT id FROM issues WHERE status_id = ? LIMIT 2)")
+        .bind(TODO)
+        .execute(&db.pool)
+        .await?;
+    assert_eq!(forecast_on(&db, all(), d(28)).await?.open, 3);
+    Ok(())
+}

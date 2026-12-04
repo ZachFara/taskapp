@@ -28,6 +28,12 @@ async function type(label: string, value: string) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
   await settle();
 }
+// A date saves on blur, so typing alone must not write (MIT-715).
+async function typeDate(label: string, value: string) {
+  await type(label, value);
+  byLabel(label).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  await settle();
+}
 const click = async (el: Element | null) => {
   (el as HTMLElement).click();
   await settle();
@@ -111,10 +117,13 @@ describe('IssueDetail', () => {
     const spy = vi.spyOn(api.issues, 'update');
     await click(row('Due'));
     await type('Due date', '2026-12-05');
+    expect(spy).not.toHaveBeenCalled();
+    byLabel('Due date').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await settle();
     expect(spy).toHaveBeenCalledTimes(1);
     expect((await get(i.id)).due).toEqual({ Date: '2026-12-05' });
     expect(row('Due').textContent).toContain('Dec 5');
-    await type('Due date', '');
+    await typeDate('Due date', '');
     expect(spy).toHaveBeenLastCalledWith(i.id, { due: null });
     expect((await get(i.id)).due).toBeNull();
   });
@@ -170,6 +179,20 @@ describe('IssueDetail', () => {
     expect((await get(i.id)).description).toBe('new *text*');
   });
 
+  it('description_draft_survives_esc_and_is_restored', async () => {
+    const i = await open({ description: 'old' });
+    await click(byLabel('Edit description'));
+    await type('Description text', 'half done');
+    dispatchEvent(new Event('command:issue.detail.close'));
+    await settle();
+    expect(q('[aria-label=Description]').textContent).toContain('Unsaved draft');
+    expect((await get(i.id)).description).toBe('old');
+    await click(button('Resume editing'));
+    expect(byLabel('Description text').value).toBe('half done');
+    await click(button('Cancel'));
+    expect(q('[aria-label=Description]').textContent).not.toContain('Unsaved draft');
+  });
+
   it('sub_issue_quick_add_and_progress', async () => {
     const i = await open();
     await type('New sub-issue title', 'Child one');
@@ -206,14 +229,54 @@ describe('IssueDetail', () => {
     const i = await open();
     await type('New comment', 'hello **there**');
     await click(button('Comment'));
-    expect(q('[aria-label=Comments]').innerHTML).toContain('<strong>there</strong>');
+    expect(q('[aria-label=Activity]').innerHTML).toContain('<strong>there</strong>');
+    expect(byLabel('New comment').value).toBe('');
     expect(await api.comments.list(i.id)).toHaveLength(1);
     await click(byLabel('Title'));
     await type('Title', 'Changed');
     q<HTMLFormElement>('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await settle();
-    expect(q('[aria-label=History]').textContent).toContain('Changed');
-    expect(q('[aria-label=History] h4').textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/);
+    const lines = [...document.querySelectorAll('[aria-label=Activity] li')];
+    const renamed = lines.find((l) => l.textContent!.includes('renamed it to “Changed”'))!;
+    expect(renamed.querySelector('time')!.textContent).toBe('Just now');
+    expect(lines.some((l) => l.textContent!.includes('You commented'))).toBe(true);
+  });
+
+  it('a_failed_comment_keeps_its_draft', async () => {
+    await open({}, {}, (a) => ({ ...a, comments: { ...a.comments, addComment: () => Promise.reject(new Error('disk full')) } }));
+    await type('New comment', 'keep me');
+    await click(button('Comment'));
+    expect(byLabel('New comment').value).toBe('keep me');
+    expect(q('[role=alert]').textContent).toContain('disk full');
+  });
+
+  it('activity_names_statuses_when_the_workspace_lookup_is_slower_than_the_history', async () => {
+    let slow = false;
+    const i = await open({}, {}, (a) => ({ ...a, statuses: { ...a.statuses, list: async () => { const r = await a.statuses.list(); if (slow) await settle(150); return r; } } }));
+    const done = (await api.statuses.list()).find((s) => s.category === 'Completed')!;
+    await api.issues.update(i.id, { status_id: done.id });
+    unmount(app!);
+    slow = true;
+    app = mount(IssueDetail, { target: document.body, props: { params: { key: i.key } } });
+    await settle(400);
+    const text = q('[aria-label=Activity] ol').textContent!;
+    expect(text).toContain(done.name);
+    expect(text).not.toContain('a deleted');
+  });
+
+  it('activity_filters_by_author', async () => {
+    const i = await open();
+    await api.issues.update(i.id, { priority: 2 });
+    (await api.history.listFor('issue', String(i.id))).at(-1)!.source = 'Cli';
+    await click(byLabel('Title'));
+    await type('Title', 'Mine');
+    q<HTMLFormElement>('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await settle();
+    const text = () => q('[aria-label=Activity] ol').textContent!;
+    expect(text()).toContain('AI set priority to High');
+    await click(buttons().find((b) => b.textContent!.trim() === 'You')!);
+    expect(text()).not.toContain('AI set priority');
+    expect(text()).toContain('renamed it to “Mine”');
   });
 
   it('pin_and_archive_actions', async () => {
@@ -273,7 +336,7 @@ describe('IssueDetail', () => {
 
   it('empty_sections_are_one_line_without_an_illustration', async () => {
     await open();
-    for (const s of ['Sub-issues', 'Relations', 'Comments']) expect(q(`[aria-label=${s}]`).querySelector('.empty, svg.contour, [data-contour]')).toBeNull();
+    for (const s of ['Sub-issues', 'Relations', 'Activity']) expect(q(`[aria-label=${s}]`).querySelector('.empty, svg.contour, [data-contour]')).toBeNull();
     expect(q('[aria-label=Sub-issues]').textContent).toContain('No sub-issues');
     expect(q('[aria-label=Relations]').textContent).toContain('No relations');
     expect(q('[aria-label=Sub-issues]').querySelectorAll('input').length).toBe(1);
@@ -282,7 +345,7 @@ describe('IssueDetail', () => {
   it('sections_are_plain_headings_and_only_status_groups_get_bands', async () => {
     await open();
     expect(document.querySelectorAll('[data-step]').length).toBe(0);
-    for (const s of ['Sub-issues', 'Relations', 'Comments', 'Activity']) {
+    for (const s of ['Sub-issues', 'Relations', 'Activity']) {
       expect(q(`[data-section-heading="${s}"]`)).not.toBeNull();
     }
   });
@@ -295,7 +358,7 @@ describe('IssueDetail', () => {
   it('due_time_uses_a_time_input', async () => {
     await open({ project_id: 1 });
     await click(row('Due'));
-    await type('Due date', '2026-12-05');
+    await typeDate('Due date', '2026-12-05');
     await click(q('[aria-label="Due time"]'));
     expect(byLabel('Due time of day').type).toBe('time');
   });

@@ -10,6 +10,7 @@ const categories: StatusCategory[] = ['Backlog', 'Unstarted', 'Started', 'Comple
 const names: Record<string, string> = {
   StatusCategory: 'Status category', DueDate: 'Due', StartDate: 'Start', HiddenUntil: 'Hidden until', FollowUp: 'Follow up', WaitingOn: 'Waiting on', CreatedAt: 'Created', UpdatedAt: 'Updated',
   CompletedAt: 'Completed', RelationKind: 'Relation kind', LabelGroup: 'Label group', ProjectStatus: 'Project status', TargetDate: 'Target', IssueCount: 'Issues', ProgressChart: 'Progress chart',
+  CreatedBy: 'Created by', ChangedBy: 'Changed by',
 };
 const projectCategories = ['Planned', 'Started', 'Paused', 'Completed', 'Cancelled'];
 
@@ -34,6 +35,8 @@ export function makeLookup(d: Data, entity: ViewEntity = 'issue') {
       case 'RelationKind': return d.relationKinds.map((k) => ({ value: k.id, label: k.name }));
       case 'StatusCategory': return (project ? projectCategories : categories).map((c) => ({ value: c.toLowerCase(), label: c })); // stored lowercase in the db
       case 'Priority': return PRIORITY_OPTIONS.map(({ value, name }) => ({ value, label: name }));
+      // core: views::made_by buckets every change source into these three.
+      case 'CreatedBy': case 'ChangedBy': return ['You', 'AI', 'Imported'].map((v) => ({ value: v, label: v }));
       default: return [];
     }
   };

@@ -98,7 +98,7 @@ describe('ProcessPage', () => {
     await open(api);
     await press('Schedule');
     document.querySelector<HTMLInputElement>('input[type=date]')!.value = '2999-01-05';
-    document.querySelector<HTMLInputElement>('input[type=date]')!.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector<HTMLInputElement>('input[type=date]')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await submit();
     const done = await api.issues.get(first.id);
     expect(done.due).toEqual({ Date: '2999-01-05' });
@@ -112,7 +112,18 @@ describe('ProcessPage', () => {
     expect((await api.issues.get(second.id)).due?.DateTime?.utc).toMatch(/^\d{4}-\d\d-\d\dT\d\d:30:00Z$/);
   });
 
-  it('Next can also make the project its next action, on by default only when the project has none', async () => {
+  it('N moves the issue to Next at once and keeps its project', async () => {
+    const api = createMockApi(seed());
+    const [first] = await inbox(api);
+    await api.issues.update(first.id, { project_id: 2 });
+    await open(api);
+    await press('Next');
+    const now = await api.issues.get(first.id);
+    expect(now.project_id).toBe(2);
+    expect(now.status_id).toBe(90);
+  });
+
+  it('the on-card project and next-action fields apply to Next; the flag is on only when the project has no next action', async () => {
     const api = createMockApi(seed());
     const [first] = await inbox(api);
     // Project 1 already has an open next action; project 2 has none.
@@ -120,21 +131,29 @@ describe('ProcessPage', () => {
     if (!busy) throw new Error('fixture needs an open issue in project 1');
     await api.projects.setNext(1, busy.id);
     await open(api);
-    await press('Next');
     const box = () => document.querySelector<HTMLElement>('[role=checkbox][aria-label="Also make it the project\'s next action"]')!;
     expect(box().getAttribute('aria-checked')).toBe('false');
     await pick(document.body, 'Project', 'Website relaunch');
     expect(box().getAttribute('aria-checked')).toBe('false');
     await pick(document.body, 'Project', 'Mobile app');
     expect(box().getAttribute('aria-checked')).toBe('true');
-    box().click();
-    await settle();
-    expect(box().getAttribute('aria-checked')).toBe('false');
-    box().click();
-    await settle();
-    await submit();
+    await press('Next');
     expect((await api.issues.get(first.id)).project_id).toBe(2);
     expect((await api.next.list()).find((n) => n.project.id === 2)?.issue?.id).toBe(first.id);
+  });
+
+  it('leaves For AI issues out, then offers them at the end', async () => {
+    const api = createMockApi(seed());
+    const [first, ...rest] = await inbox(api);
+    const ai = await api.labels.create('For AI', 'green', null);
+    await api.issues.update(first.id, { label_ids: [ai.id] });
+    await open(api);
+    expect(progress()).toBe(`1 of ${rest.length}`);
+    expect(document.querySelector<HTMLInputElement>('input[aria-label=Title]')!.value).toBe(rest[0].title);
+    for (let i = 0; i < rest.length; i++) await press('Trash');
+    expect(document.body.textContent).toContain('1 For AI item is in the Inbox.');
+    await press('Show them');
+    expect(document.querySelector<HTMLInputElement>('input[aria-label=Title]')!.value).toBe(first.title);
   });
 
   it('Comment adds a comment, shows it under the issue and stays on the issue', async () => {

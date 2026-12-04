@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { setApi } from '../lib/api';
+import { refreshAll } from '../lib/stores.svelte';
 import { createMockApi, fixtures } from '../lib/api.mock';
 import ViewsPage from './ViewsPage.svelte';
 import RowDialogHost from './RowDialogHost.svelte';
@@ -39,7 +40,7 @@ describe('ViewsPage', () => {
     await mock.folders.placeItem('view', id, 2, null);
     const { target } = await open(mock);
     const [outer, inner] = [target.querySelector<HTMLElement>('[data-folder-id="1"]')!, target.querySelector<HTMLElement>('[data-folder-id="2"]')!];
-    expect(outer.textContent).toBe('Work');
+    expect(outer.textContent?.trim()).toBe('Work');
     // the nested folder is indented one step more and holds the view
     expect(outer.style.marginLeft).toContain('0 *');
     expect(inner.style.marginLeft).toContain('1 *');
@@ -178,5 +179,60 @@ describe('ViewsPage templates', () => {
     window.dispatchEvent(new CustomEvent('command:view.new'));
     await vi.waitFor(() => expect(document.body.textContent).toContain('Start from'));
     expect(save).not.toHaveBeenCalled();
+  });
+
+  const folder = { id: 1, name: 'Work', position: 0, section: 'view' as const, parent_id: null };
+  const menu = async (el: Element, name: RegExp) => {
+    el.querySelector<HTMLButtonElement>('button[aria-label^="More actions"]')!.click();
+    flushSync();
+    await vi.waitFor(() => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => name.test(e.textContent?.trim() ?? ''))!.click());
+    flushSync();
+  };
+  const btn = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === name)!;
+
+  it('folder_menu_deletes_after_confirm', async () => {
+    const mock = createMockApi({ ...fixtures, viewFolders: [folder] });
+    const { target } = await open(mock);
+    const del = vi.spyOn(mock.folders, 'delete');
+    mount(RowDialogHost, { target: document.body });
+    await menu(target.querySelector('[data-folder-id="1"]')!, /^Delete /);
+    expect(del).not.toHaveBeenCalled();
+    btn('Delete').click();
+    await vi.waitFor(() => expect(del).toHaveBeenCalledWith(1));
+  });
+
+  it('folder_menu_renames', async () => {
+    const mock = createMockApi({ ...fixtures, viewFolders: [folder] });
+    const { target } = await open(mock);
+    const ren = vi.spyOn(mock.folders, 'rename');
+    mount(RowDialogHost, { target: document.body });
+    await menu(target.querySelector('[data-folder-id="1"]')!, /^Rename /);
+    const input = document.querySelector<HTMLInputElement>('input')!;
+    input.value = 'Home';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    btn('Rename').click();
+    await vi.waitFor(() => expect(ren).toHaveBeenCalledWith(1, 'Home'));
+  });
+
+  it('new_folder_button_makes_a_view_folder', async () => {
+    const { mock, target } = await open();
+    const make = vi.spyOn(mock.folders, 'create');
+    mount(RowDialogHost, { target: document.body });
+    [...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'New folder')!.click();
+    await vi.waitFor(() => expect(make).toHaveBeenCalledWith('view', null, 'New folder'));
+  });
+
+  it('view_menu_moves_a_view_into_a_folder', async () => {
+    const mock = createMockApi({ ...fixtures, viewFolders: [folder] });
+    const { target } = await open(mock);
+    await refreshAll();
+    const put = vi.spyOn(mock.folders, 'placeItem');
+    const id = fixtures.views![0].id;
+    target.querySelector<HTMLButtonElement>(`[data-view-id="${id}"] button[aria-label^="More actions"]`)!.click();
+    flushSync();
+    await vi.waitFor(() => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => /Move to folder/.test(e.textContent ?? ''))!.click());
+    await vi.waitFor(() => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => e.textContent?.trim() === 'Work')!.click());
+    await vi.waitFor(() => expect(put).toHaveBeenCalledWith('view', id, 1, null));
   });
 });

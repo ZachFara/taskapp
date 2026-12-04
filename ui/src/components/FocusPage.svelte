@@ -25,6 +25,8 @@
       issue = found;
       session = running?.issue_id === found.id ? running : null;
       missing = false;
+      // Opening focus starts the timer; a session already running on this issue is just picked up.
+      if (!session) await start();
     } catch {
       missing = true;
     }

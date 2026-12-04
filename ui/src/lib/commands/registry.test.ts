@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineCommand, duplicateBindings, groups, labelFor, listCommands, scopeOf, shortcutFor, type Ctx } from './index';
+import { activeCommands, defineCommand, duplicateBindings, groups, labelFor, listCommands, scopeOf, shortcutFor, type Ctx } from './index';
 
 const ctx = (over: Partial<Ctx> = {}): Ctx => ({
   route: '/',
@@ -57,6 +57,16 @@ describe('registry', () => {
     const some = listCommands(ctx({ route: '/view/1', layout: 'list', focusedIssueId: 1 })).map((c) => c.id);
     expect(some[0]).toMatch(/^(issue|move)\./);
     expect(some.indexOf('issue.status')).toBeLessThan(some.indexOf('issue.create'));
+  });
+
+  it('R2-7: with no issue on screen a key reaches no issue command, and cycle and timer commands wait for their screen', () => {
+    expect(activeCommands(ctx({ route: '/dashboard' })).map((c) => c.id)).not.toContain('issue.due');
+    expect(activeCommands(ctx({ route: '/view/1', focusedIssueId: 1 })).map((c) => c.id)).toContain('issue.due');
+    const menu = (route: string) => listCommands(ctx({ route })).map((c) => c.id);
+    expect(menu('/project/mobile-app')).not.toContain('cycle.goal');
+    expect(menu('/project/mobile-app')).not.toContain('focus.stop');
+    expect(menu('/cycles')).toContain('cycle.goal');
+    expect(menu('/focus/ABC-1')).toContain('focus.stop');
   });
 
   it('when hides a command', () => {

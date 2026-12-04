@@ -11,13 +11,22 @@ use crate::{
 /// Pure: parses quick-add text relative to `today` in IANA zone `tz`.
 #[must_use]
 pub fn parse(input: &str, today: NaiveDate, tz: &str) -> ParsedQuickAdd {
-    parse_with(input, today, tz, &[])
+    parse_with(input, today, tz, &[], None)
 }
 
-fn parse_with(input: &str, today: NaiveDate, tz: &str, off: &[String]) -> ParsedQuickAdd {
+/// `known`: the label names that exist; any other `#`/`@` word stays in the title where it was typed.
+/// `None` reads every one as a label.
+fn parse_with(
+    input: &str,
+    today: NaiveDate,
+    tz: &str,
+    off: &[String],
+    known: Option<&[String]>,
+) -> ParsedQuickAdd {
     let tokens: Vec<&str> = input.split_whitespace().collect();
     let mut parts = Parts {
         off,
+        known,
         ..Parts::default()
     };
     let mut title: Vec<&str> = Vec::new();
@@ -62,17 +71,23 @@ fn parse_with(input: &str, today: NaiveDate, tz: &str, off: &[String]) -> Parsed
 }
 
 /// [`parse`] for this workspace: the token of a field switched off (`issue_fields`, or points through `estimation`)
-/// stays in the title.
+/// stays in the title, and so does a `#`/`@` word that names no label.
 ///
 /// # Errors
 ///
 /// Fails on a database error.
 pub async fn parse_for(db: &Db, input: &str, today: NaiveDate, tz: &str) -> Result<ParsedQuickAdd> {
+    let names: Vec<String> = labels::list(db)
+        .await?
+        .into_iter()
+        .map(|l| l.name)
+        .collect();
     Ok(parse_with(
         input,
         today,
         tz,
         &settings::fields_off(db).await?,
+        Some(&names),
     ))
 }
 
@@ -104,7 +119,7 @@ pub async fn create_from(
 pub async fn new_issue(db: &Db, input: &str, today: NaiveDate, tz: &str) -> Result<NewIssue> {
     let parsed = parse_for(db, input, today, tz).await?;
     let mut title = parsed.title;
-    // Unknown project or label: its token goes back into the title, nothing is created.
+    // Unknown project: its token goes back into the title, nothing is created.
     let project_id = match parsed.project_slug {
         Some(slug) => {
             let found = projects::list(db)
@@ -122,14 +137,12 @@ pub async fn new_issue(db: &Db, input: &str, today: NaiveDate, tz: &str) -> Resu
     let all_labels = labels::list(db).await?;
     let mut label_ids = Vec::new();
     for name in parsed.label_names {
+        // `parse_for` kept only names that exist, so this always finds one.
         if let Some(l) = all_labels
             .iter()
             .find(|l| l.name.eq_ignore_ascii_case(&name))
         {
             label_ids.push(l.id);
-        } else {
-            title.push_str(" #");
-            title.push_str(&name);
         }
     }
     Ok(NewIssue {
@@ -157,6 +170,9 @@ pub async fn new_issue(db: &Db, input: &str, today: NaiveDate, tz: &str) -> Resu
 #[derive(Default)]
 struct Parts<'a> {
     off: &'a [String],
+    known: Option<&'a [String]>,
+    /// Set while checking what follows a bare date: another bare date does not count.
+    no_bare_date: bool,
     due_date: Option<NaiveDate>,
     time: Option<(NaiveTime, &'a str)>,
     start: Option<NaiveDate>,
@@ -188,6 +204,10 @@ fn take<'a>(tokens: &[&'a str], i: usize, today: NaiveDate, p: &mut Parts<'a>) -
     if let Some(label) = raw
         .strip_prefix(['#', '@'])
         .filter(|s| !s.is_empty() && on("labels"))
+        .filter(|s| {
+            p.known
+                .is_none_or(|k| k.iter().any(|n| n.eq_ignore_ascii_case(s)))
+        })
     {
         p.labels.push(label.to_string());
         return 1;
@@ -218,11 +238,32 @@ fn take<'a>(tokens: &[&'a str], i: usize, today: NaiveDate, p: &mut Parts<'a>) -
             }),
         "by" | "due" | "start" | "at" => 0,
         _ if !on("due") => 0,
-        _ => date_at(tokens, i, today).map_or(0, |(d, n)| {
-            p.due_date = Some(d);
-            n
-        }),
+        _ if p.no_bare_date => 0,
+        // A bare date is only a due date at the end ("call mom sun"); inside the title it is a word.
+        _ => date_at(tokens, i, today)
+            .filter(|&(_, n)| only_fields_after(tokens, i + n, today, p))
+            .map_or(0, |(d, n)| {
+                p.due_date = Some(d);
+                n
+            }),
     }
+}
+
+/// True when every token from `j` on is a field (priority, label, time...), so a date before it is trailing.
+fn only_fields_after(tokens: &[&str], mut j: usize, today: NaiveDate, p: &Parts) -> bool {
+    let mut scratch = Parts {
+        off: p.off,
+        known: p.known,
+        no_bare_date: true,
+        ..Parts::default()
+    };
+    while j < tokens.len() {
+        match take(tokens, j, today, &mut scratch) {
+            0 => return false,
+            n => j += n,
+        }
+    }
+    true
 }
 
 /// `3pt` at `i`, or `3 pt` over two tokens; sets the points and returns how many tokens it used.
@@ -604,6 +645,35 @@ mod tests {
         assert_eq!(issue.project_id, None);
     }
 
+    #[test]
+    fn bare_date_inside_the_title_stays() {
+        let q = parse_today("call mom sun");
+        assert_eq!(q.title, "call mom");
+        assert_eq!(q.due, Some(Due::Date(date(2026, 11, 22))));
+        let q = parse_today("Write dec 3 report");
+        assert_eq!(q.title, "Write dec 3 report");
+        assert_eq!(q.due, None);
+        let q = parse_today("call mom sun p1");
+        assert_eq!(q.title, "call mom");
+        assert_eq!(q.due, Some(Due::Date(date(2026, 11, 22))));
+        // A prefixed date is explicit, so it is read anywhere.
+        assert_eq!(parse_today("pay by fri rent").title, "pay rent");
+    }
+
+    #[test]
+    fn unknown_labels_stay_where_typed() {
+        let known = vec!["Bob".to_string()];
+        let q = parse_with(
+            "email @bob about #123 now",
+            date(2026, 11, 20),
+            TZ,
+            &[],
+            Some(&known),
+        );
+        assert_eq!(q.title, "email about #123 now");
+        assert_eq!(q.label_names, vec!["bob"]);
+    }
+
     #[tokio::test]
     async fn unknown_hash_label_kept_in_title() {
         let db = Db::open_in_memory().await.expect("in-memory db");
@@ -618,5 +688,15 @@ mod tests {
         .expect("create_from");
         assert_eq!(issue.title, "fix sink #nope");
         assert_eq!(issue.label_ids, Vec::new());
+        let issue = create_from(
+            &db,
+            "fix #nope sink",
+            date(2026, 11, 20),
+            TZ,
+            ChangeSource::Ui,
+        )
+        .await
+        .expect("create_from");
+        assert_eq!(issue.title, "fix #nope sink");
     }
 }

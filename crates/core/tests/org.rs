@@ -116,10 +116,10 @@ async fn project_progress_counts_completed() -> R {
     issue(&db, Some(p.id), 1, false).await?; // Backlog
     issue(&db, Some(p.id), 1, false).await?; // Backlog
     issue(&db, Some(p.id), 4, false).await?; // Done
-    issue(&db, Some(p.id), 5, false).await?; // Canceled: counted, not completed
+    issue(&db, Some(p.id), 5, false).await?; // Canceled: left out of the total, like Insights
     issue(&db, Some(p.id), 4, true).await?; // archived: not counted
     issue(&db, Some(other.id), 4, false).await?; // other project
-    assert_eq!(projects::progress(&db, p.id).await?, (1, 4));
+    assert_eq!(projects::progress(&db, p.id).await?, (1, 3));
     Ok(())
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { api } from '../../lib/api';
   import type { Issue, Milestone, Status } from '../../lib/bindings';
   import Button from '../../ui/Button.svelte';
@@ -20,8 +21,10 @@
   let date = $state('');
 
   const doneIds = $derived(new Set(statuses.filter((s) => s.category === 'Completed').map((s) => s.id)));
+  const canceledIds = $derived(new Set(statuses.filter((s) => s.category === 'Canceled').map((s) => s.id)));
   const count = (m: Milestone) => {
-    const mine = issues.filter((i) => i.milestone_id === m.id);
+    // Canceled (and Duplicate) issues are left out of the total, as in the header and Insights.
+    const mine = issues.filter((i) => i.milestone_id === m.id && !canceledIds.has(i.status_id));
     return { done: mine.filter((i) => doneIds.has(i.status_id)).length, total: mine.length };
   };
 
@@ -89,7 +92,7 @@
 {#snippet form()}
   <form onsubmit={save}>
     <TextInput label="Milestone name" bind:value={name} placeholder="Milestone name" />
-    <TextInput label="Milestone date" type="date" bind:value={date} />
+    <span style="display: contents" use:dateCommit={(v) => (date = v)}><TextInput label="Milestone date" type="date" value={date} /></span>
     <Button variant="primary" type="submit" tooltip={{ label: 'Save milestone' }}>Save</Button>
     <Button onclick={() => (editing = null)}>Cancel</Button>
   </form>

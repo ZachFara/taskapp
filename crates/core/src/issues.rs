@@ -809,8 +809,8 @@ pub async fn get(db: &Db, id: IssueId) -> Result<Issue> {
 
 /// # Errors
 ///
-/// `NotFound` when the key is malformed or names no issue. The prefix is display-only: the number
-/// alone identifies the issue, so keys from before a prefix change still resolve.
+/// `NotFound` when the key is malformed, has another prefix than the workspace's, or names no issue. Keys
+/// from before a prefix change no longer resolve.
 pub async fn get_by_key(db: &Db, key: &str) -> Result<Issue> {
     let mut conn = db.pool.acquire().await?;
     let not_found = || Error::NotFound(format!("issue {key}"));
@@ -822,6 +822,13 @@ pub async fn get_by_key(db: &Db, key: &str) -> Result<Issue> {
     }
     let number: i64 = n.parse().map_err(|_| not_found())?;
     crate::workspace::validate_key(p).map_err(|_| not_found())?;
+    // A typo in the prefix must not open the issue that happens to share the number.
+    let ours = prefix(&mut conn).await?;
+    if p != ours {
+        return Err(Error::NotFound(format!(
+            "issue {key}: issue keys here start with {ours}-, such as {ours}-{number}"
+        )));
+    }
     let id = sqlx::query_scalar!(
         r#"SELECT id AS "id!: i64" FROM issues WHERE number = ?"#,
         number

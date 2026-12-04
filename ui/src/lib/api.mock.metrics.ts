@@ -36,7 +36,7 @@ function story(issue: Issue, { changes, statuses, tz }: Inputs): Facts {
   const now = cats.get(issue.status_id);
   const moves = events.flatMap((c) => { const k = catOf(c.new_value); return k ? [[localDay(c.at, tz), k, c.source] as [string, Cat, string]] : []; });
   const finishing = [...moves].reverse().find((m) => m[1] === 'Completed');
-  // The mock's seed has no creation rows (the real one does, from the UI), so a missing one reads as the UI.
+  // Issues the mock makes outside the seed and the API may have no creation row; read those as the UI.
   const madeBy = rows.find((c) => c.field === 'key')?.source ?? 'Ui';
   let [done, doneBy]: [string | null, string] = [null, ''];
   if (now === 'Completed') [done, doneBy] = finishing ? [finishing[0], finishing[2]] : [issue.completed_at ? localDay(issue.completed_at, tz) : null, 'Migration'];
@@ -47,7 +47,9 @@ function story(issue: Issue, { changes, statuses, tz }: Inputs): Facts {
     issue, made: localDay(issue.created_at, tz), madeBy, cat0: catOf(events[0]?.old_value) ?? now ?? 'Backlog',
     status0: idOf(events[0]?.old_value) ?? issue.status_id,
     path: events.flatMap((c) => (typeof c.new_value === 'number' ? [[localDay(c.at, tz), c.new_value] as [string, number]] : [])),
-    cycle0: cyc.length ? idOf(cyc[0].old_value) : issue.cycle_id, cycles: cyc.map((c) => [localDay(c.at, tz), idOf(c.new_value)]),
+    cycle0: cyc.length ? idOf(cyc[0].old_value) : issue.cycle_id,
+    // A creation row (no old value) stands at the issue's own creation day, whenever it was written (core: metrics).
+    cycles: cyc.map((c) => [c.old_value === null ? localDay(issue.created_at, tz) : localDay(c.at, tz), idOf(c.new_value)]),
     moves: moves.map((m) => [m[0], m[1]]), started: first !== null && done !== null && first <= done ? first : null, done, doneBy,
   };
 }
@@ -257,7 +259,9 @@ export function forecast(q: ForecastQuery, filtered: Issue[], inp: Inputs, fail:
     if (f.done !== null && f.done <= inp.today && age < WINDOW) perDay[age]++;
   }
   const completions = perDay.reduce((a, b) => a + b, 0);
-  const open = all.filter((f) => (q.cycle === null || f.issue.cycle_id === q.cycle) && ['Backlog', 'Unstarted', 'Started'].includes(at(f, inp.today)?.[0] ?? '')).length;
+  // Someday work is not planned, so it is not open work.
+  const someday = inp.statuses.find((x) => x.name === 'Someday')?.id;
+  const open = all.filter((f) => f.issue.status_id !== someday && (q.cycle === null || f.issue.cycle_id === q.cycle) && ['Backlog', 'Unstarted', 'Started'].includes(at(f, inp.today)?.[0] ?? '')).length;
   const enough = completions >= 10;
   const runs: number[] = [];
   if (enough && open > 0) {

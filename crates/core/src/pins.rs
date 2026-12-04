@@ -56,6 +56,24 @@ fn validate(kind: PinKind, target: &str) -> Result<()> {
     }
 }
 
+/// An issue pin names the issue with the workspace prefix: a typo in the prefix must not pin the issue that
+/// happens to share the number. Stored pins still resolve by number, so a prefix change keeps them.
+async fn check_issue_prefix(db: &Db, kind: PinKind, target: &str) -> Result<()> {
+    if kind != PinKind::Issue {
+        return Ok(());
+    }
+    let ours = settings::get::<String>(db, "issue_prefix")
+        .await?
+        .ok_or_else(|| Error::NotFound("setting issue_prefix".into()))?;
+    let given = target.rsplit_once('-').map(|(p, _)| p.trim());
+    if given.is_some_and(|p| p.eq_ignore_ascii_case(&ours)) {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "pin target {target}: issue keys here start with {ours}-"
+    )))
+}
+
 async fn find(db: &Db, kind: PinKind, target: &str) -> Result<Option<Pin>> {
     sqlx::query_as::<_, PinRow>(
         "SELECT id, kind, target, title, position FROM pins WHERE kind = ? AND target = ?",
@@ -76,6 +94,7 @@ async fn find(db: &Db, kind: PinKind, target: &str) -> Result<Option<Pin>> {
 pub async fn set(db: &Db, kind: PinKind, targets: &[String], pinned: bool) -> Result<()> {
     for t in targets {
         validate(kind, t)?;
+        check_issue_prefix(db, kind, t).await?;
     }
     let mut tx = db.pool.begin_with("BEGIN IMMEDIATE").await?;
     for t in targets {
@@ -135,6 +154,7 @@ pub async fn pin_as(
     title: Option<String>,
 ) -> Result<Pin> {
     validate(kind, target)?;
+    check_issue_prefix(db, kind, target).await?;
     if let Some(existing) = find(db, kind, target).await? {
         return Ok(existing);
     }
@@ -246,40 +266,52 @@ async fn resolve_issue(
 }
 
 /// Label, archived flag and route for a pin's target, or `None` when the target is gone.
-async fn resolve(db: &Db, prefix: &str, pin: &Pin) -> Result<Option<(String, bool, String)>> {
+/// The saved icon and colour of a pinned view, project or cycle.
+type Look = (Option<String>, Option<String>);
+
+async fn resolve(db: &Db, prefix: &str, pin: &Pin) -> Result<Option<(String, bool, String, Look)>> {
     let t = pin.target.as_str();
+    let none = Look::default();
     Ok(match pin.kind {
-        PinKind::Issue => resolve_issue(db, prefix, t).await?,
-        PinKind::Project => sqlx::query_as::<_, (String, Option<String>)>(
-            "SELECT name, archived_at FROM projects WHERE slug = ?",
+        PinKind::Issue => resolve_issue(db, prefix, t)
+            .await?
+            .map(|(n, a, r)| (n, a, r, none)),
+        PinKind::Project => sqlx::query_as::<
+            _,
+            (String, Option<String>, Option<String>, Option<String>),
+        >(
+            "SELECT name, archived_at, icon, color FROM projects WHERE slug = ?"
         )
         .bind(t)
         .fetch_optional(&db.pool)
         .await?
-        .map(|(name, archived)| (name, archived.is_some(), format!("/project/{t}"))),
+        .map(|(name, archived, i, c)| (name, archived.is_some(), format!("/project/{t}"), (i, c))),
         PinKind::View => match t.parse::<i64>() {
             Err(_) => None,
-            Ok(id) => sqlx::query_scalar::<_, String>("SELECT name FROM views WHERE id = ?")
-                .bind(id)
-                .fetch_optional(&db.pool)
-                .await?
-                .map(|name| (name, false, format!("/view/{id}"))),
+            Ok(id) => sqlx::query_as::<_, (String, Option<String>, Option<String>)>(
+                "SELECT name, icon, color FROM views WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_optional(&db.pool)
+            .await?
+            .map(|(name, i, c)| (name, false, format!("/view/{id}"), (i, c))),
         },
         PinKind::Cycle => match t.parse::<i64>() {
             Err(_) => None,
-            Ok(n) => {
-                sqlx::query_scalar::<_, Option<String>>("SELECT name FROM cycles WHERE number = ?")
-                    .bind(n)
-                    .fetch_optional(&db.pool)
-                    .await?
-                    .map(|name| {
-                        (
-                            name.unwrap_or_else(|| format!("Cycle {n}")),
-                            false,
-                            format!("/cycles#{n}"),
-                        )
-                    })
-            }
+            Ok(n) => sqlx::query_as::<_, (Option<String>, Option<String>, Option<String>)>(
+                "SELECT name, icon, color FROM cycles WHERE number = ?",
+            )
+            .bind(n)
+            .fetch_optional(&db.pool)
+            .await?
+            .map(|(name, i, c)| {
+                (
+                    name.unwrap_or_else(|| format!("Cycle {n}")),
+                    false,
+                    format!("/cycles#{n}"),
+                    (i, c),
+                )
+            }),
         },
         PinKind::Folder => match t.parse::<i64>() {
             Err(_) => None,
@@ -288,10 +320,10 @@ async fn resolve(db: &Db, prefix: &str, pin: &Pin) -> Result<Option<(String, boo
                 .fetch_optional(&db.pool)
                 .await?
                 // A folder has no page of its own: the sidebar draws its contents.
-                .map(|name| (name, false, "/views".to_owned())),
+                .map(|name| (name, false, "/views".to_owned(), none)),
         },
         // Notes and links have no table to check, so they always resolve.
-        PinKind::Note | PinKind::Url => Some((t.to_owned(), false, t.to_owned())),
+        PinKind::Note | PinKind::Url => Some((t.to_owned(), false, t.to_owned(), none)),
     })
 }
 
@@ -313,10 +345,12 @@ pub async fn list_resolved(db: &Db) -> Result<Vec<ResolvedPin>> {
     for row in rows {
         let pin = pin_from_row(row)?;
         match resolve(db, &prefix, &pin).await? {
-            Some((name, archived, route)) => out.push(ResolvedPin {
+            Some((name, archived, route, (icon, color))) => out.push(ResolvedPin {
                 label: pin.title.clone().unwrap_or(name),
                 archived,
                 route,
+                icon,
+                color,
                 pin,
             }),
             None => {

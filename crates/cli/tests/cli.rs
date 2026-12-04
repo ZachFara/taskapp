@@ -293,6 +293,44 @@ fn cli_writes_record_cli_source() {
 }
 
 #[test]
+fn an_agent_name_is_recorded_from_the_flag_or_the_environment() {
+    let (_d, db) = fresh();
+    run(&db, &["--agent", "Curia", "add", "Write report"]);
+    let out = Command::cargo_bin("taskapp")
+        .expect("binary")
+        .env("TASKAPP_AGENT", "Night shift")
+        .args([
+            "--db",
+            db.to_str().expect("path"),
+            "issue",
+            "update",
+            "ABC-1",
+            "--title",
+            "Report",
+        ])
+        .output()
+        .expect("run taskapp");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let h = run_json(&db, &["history", "ABC-1"]);
+    let agents: Vec<_> = h
+        .as_array()
+        .expect("history")
+        .iter()
+        .map(|c| c["agent"].clone())
+        .collect();
+    assert_eq!(agents.first(), Some(&Value::from("Curia")), "{agents:?}");
+    assert_eq!(
+        agents.last(),
+        Some(&Value::from("Night shift")),
+        "{agents:?}"
+    );
+}
+
+#[test]
 fn property_delete_snapshots_first() {
     let (dir, db) = fresh();
     run(&db, &["property", "create", "note", "Note", "text"]);
@@ -398,6 +436,54 @@ fn comment_add_accepts_created_at_and_migration() {
         ],
     );
     assert_eq!(c["created_at"], "2023-05-06T07:08:09Z");
+}
+
+#[test]
+fn comment_list_is_oldest_first_with_author_and_local_time() {
+    let (_d, db) = fresh();
+    run(&db, &["add", "Parent"]);
+    run(
+        &db,
+        &[
+            "--agent",
+            "Curia",
+            "comment",
+            "add",
+            "ABC-1",
+            "second",
+            "--created-at",
+            "2023-05-06T07:08:09Z",
+        ],
+    );
+    run(
+        &db,
+        &[
+            "comment",
+            "add",
+            "ABC-1",
+            "first",
+            "--created-at",
+            "2023-05-05T07:08:09Z",
+        ],
+    );
+    let rows = run_json(&db, &["comment", "list", "ABC-1"]);
+    let bodies: Vec<_> = rows
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|r| r["body"].clone())
+        .collect();
+    assert_eq!(bodies, ["first", "second"]);
+    assert_eq!(rows[0]["author"], "AI");
+    assert_eq!(rows[1]["agent"], "Curia");
+    assert!(rows[0]["id"].is_number() && rows[0]["created_at"].is_string());
+    let text =
+        String::from_utf8_lossy(&run(&db, &["comment", "list", "ABC-1"]).stdout).into_owned();
+    assert!(
+        text.contains("Curia") && text.contains("2023-05-06 07:08") && text.contains("first"),
+        "{text}"
+    );
+    assert_eq!(run_json(&db, &["issue", "get", "ABC-1"])["comments"], 2);
 }
 
 #[test]
@@ -508,7 +594,8 @@ fn points_flags_and_insights() {
         &db,
         &["insights", "velocity", "--project", "1", "--periods", "3"],
     );
-    assert_eq!(v.as_array().map(Vec::len), Some(3));
+    // The issue was just created: earlier weeks are before the first issue and dropped.
+    assert_eq!(v.as_array().map(Vec::len), Some(1));
     assert!(
         !run(&db, &["insights", "progress", "--measure", "count"])
             .status
@@ -1923,4 +2010,44 @@ fn issue_list_shows_dates_sorts_and_limits() {
         "created: {c}"
     );
     assert!(u.as_str().is_some_and(|s| s.len() > 20), "updated: {u}");
+}
+
+#[test]
+fn quick_add_dates_follow_the_workspace_zone_not_the_shell() {
+    let (_d, db) = fresh();
+    run_json(&db, &["setup", "Mine", "ABC", "--tz", "Pacific/Kiritimati"]);
+    let today = chrono::Utc::now()
+        .with_timezone(&chrono_tz::Pacific::Kiritimati)
+        .date_naive()
+        .to_string();
+    // Pago Pago is a day behind Kiritimati all day long.
+    let in_shell = |args: &[&str]| {
+        let out = Command::cargo_bin("taskapp")
+            .expect("binary")
+            .env("TZ", "Pacific/Pago_Pago")
+            .arg("--db")
+            .arg(&db)
+            .arg("--json")
+            .args(args)
+            .output()
+            .expect("run taskapp");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice::<Value>(&out.stdout).expect("JSON")
+    };
+    assert_eq!(
+        in_shell(&["add", "probe today"])["due"]["Date"],
+        today.as_str()
+    );
+    let parsed = in_shell(&[
+        "api",
+        "call",
+        "issues_parse_quickadd",
+        "--args",
+        r#"{"input":"probe today"}"#,
+    ]);
+    assert_eq!(parsed["due"]["Date"], today.as_str());
 }

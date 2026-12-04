@@ -104,11 +104,16 @@ const points = (w: string) => {
   return n === null ? null : pointsNumber(n);
 };
 
-export function parseQuickadd(input: string, today: string, tz: string, off: string[] = []): ParsedQuickAdd {
+export function parseQuickadd(input: string, today: string, tz: string, off: string[] = [], known?: string[]): ParsedQuickAdd {
   const on = (f: string) => !off.includes(f);
   const tokens = input.split(/\s+/).filter(Boolean);
-  const out = { dueDate: null as string | null, time: null as [[number, number], string] | null, start: null as string | null, priority: null as number | null, slug: null as string | null, labels: [] as string[], estimate: null as number | null, points: null as number | null, repeat: null as string | null };
+  const fresh = () => ({ dueDate: null as string | null, time: null as [[number, number], string] | null, start: null as string | null, priority: null as number | null, slug: null as string | null, labels: [] as string[], estimate: null as number | null, points: null as number | null, repeat: null as string | null });
+  let out = fresh();
   const title: string[] = [];
+  const knownLabel = (n: string) => !known || known.some((k) => k.toLowerCase() === n.toLowerCase());
+  // One left-to-right read; `bareOk(end)` says whether a bare date ending before token `end` may be the due date.
+  const eaten: boolean[] = [];
+  const scan = (bareOk: (end: number) => boolean) => {
   for (let i = 0; i < tokens.length; ) {
     const raw = tokens[i];
     const w = raw.toLowerCase();
@@ -125,7 +130,7 @@ export function parseQuickadd(input: string, today: string, tz: string, off: str
       }
     } else if (on('priority') && priority(w) !== null) { out.priority = priority(w); used = 1; }
     else if (on('project') && w.length > 1 && w.startsWith('+')) { out.slug = w.slice(1); used = 1; }
-    else if (on('labels') && raw.length > 1 && (raw.startsWith('#') || raw.startsWith('@'))) { out.labels.push(raw.slice(1)); used = 1; }
+    else if (on('labels') && raw.length > 1 && (raw.startsWith('#') || raw.startsWith('@')) && knownLabel(raw.slice(1))) { out.labels.push(raw.slice(1)); used = 1; }
     else if (on('estimate') && estimate(w) !== null) { out.estimate = estimate(w); used = 1; }
     else if (on('points') && points(w) !== null) { out.points = points(w); used = 1; }
     else if (on('points') && pointsNumber(w) !== null && /^pts?$/i.test(tokens[i + 1] ?? '')) { out.points = pointsNumber(w); used = 2; }
@@ -134,9 +139,20 @@ export function parseQuickadd(input: string, today: string, tz: string, off: str
     else if (w === 'at' && on('due')) {
       const t = timeAt(tokens[i + 1]);
       if (t) { out.time = [t, tokens[i + 1]]; used = 2; }
-    } else if (on('due')) date(i, (d) => (out.dueDate = d), 0);
+    } else if (on('due')) {
+      const r = dateAt(tokens, i, today);
+      if (r && bareOk(i + r[1])) { out.dueDate = r[0]; used = r[1]; }
+    }
+    for (let k = 0; k < used; k++) eaten[i + k] = true;
     if (used === 0) { title.push(raw); i += 1; } else i += used;
   }
+  };
+  // First read: no bare dates, to learn which tokens are fields. Second: a bare date counts only before fields.
+  scan(() => false);
+  const fields = [...eaten];
+  out = fresh();
+  title.length = 0;
+  scan((end) => tokens.slice(end).every((_, k) => fields[end + k]));
   let due: Due | null = out.dueDate ? { Date: out.dueDate } : null;
   if (out.time) {
     const d = toDue(out.dueDate ?? today, out.time[0], tz);

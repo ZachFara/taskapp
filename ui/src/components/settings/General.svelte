@@ -5,13 +5,16 @@
   import Button from '../../ui/Button.svelte';
   import Select from '../../ui/Select.svelte';
   import TextInput from '../../ui/TextInput.svelte';
-  import { SKINS, setSkin, setTheme, theme } from '../../lib/theme.svelte';
+  import { SKINS, setSkin, setTheme, theme, type ThemeMode } from '../../lib/theme.svelte';
   import { interfaceSize, setInterfaceSize, SIZES } from '../../lib/interfaceSize.svelte';
   import { motion, setSpeed, type Speed } from '../../lib/motion.svelte';
   import { linkPrompt, setLinkPrompt } from '../../lib/linkPrompt.svelte';
   import { setTooltips, tooltips } from '../../lib/tooltips.svelte';
   import { changeToasts, setChangeToasts } from '../../lib/changeToasts.svelte';
   import Switch from '../../ui/Switch.svelte';
+  import { isOn } from '../../lib/features.svelte';
+  import { launchRoute, setLaunchRoute } from '../../lib/tabs.svelte';
+  import { views } from '../../lib/stores.svelte';
   import { estimationItems, scaleItems } from '../insights/estimation';
 
   const KEY = /^[A-Z]{2,5}$/;
@@ -36,6 +39,12 @@
     { value: 'normal', label: 'Normal' },
     { value: 'slow', label: 'Slow' },
   ];
+  const launchItems = $derived([
+    ...(isOn('today') ? [{ value: '/today', label: 'Today' }] : []),
+    ...(isOn('pinned') ? [{ value: '/pinned', label: 'Pinned' }] : []),
+    ...views.map((v) => ({ value: `/view/${v.id}`, label: v.name })),
+  ]);
+  let launch = $state(launchRoute());
   const weekItems = [
     { value: 'sunday', label: 'Sunday' },
     { value: 'monday', label: 'Monday' },
@@ -44,7 +53,6 @@
   let name = $state('');
   let key = $state('');
   let zone = $state(systemZone);
-  let themeChoice = $state<string>(theme.mode);
   let week = $state('sunday');
   let error = $state('');
   let saved = $state(false);
@@ -83,11 +91,9 @@
       await api.settings.set('issue_prefix', key);
       await api.settings.set('timezone', zone);
       await api.settings.set('week_start', week);
-      await api.settings.set('theme', themeChoice);
       await api.settings.set('estimation', estimation);
       await api.settings.set('point_scale', scale);
       await api.settings.set('sidebar_sparklines', sparklines);
-      setTheme(themeChoice as 'light' | 'dark' | 'system', false);
       saved = true;
     } catch (e) {
       error = (e as { message?: string }).message ?? String(e);
@@ -111,15 +117,20 @@
     <div class="st-field">
       <span>Time zone</span>
       <Select label="Time zone" items={zoneItems} bind:value={zone} />
-      <span class="st-hint">Calendar alerts land at this time of day. A change applies after restart.</span>
+      <span class="st-hint">Days start and end in this zone: today, due dates and the calendar digests follow it. A change applies after restart.</span>
     </div>
     <div class="st-field">
       <span>Week starts on</span>
       <Select label="Week starts on" items={weekItems} bind:value={week} />
     </div>
     <div class="st-field">
+      <span>Launch page</span>
+      <Select label="Launch page" items={launchItems} bind:value={() => launch, (v) => setLaunchRoute((launch = v))} />
+      <span class="st-hint">The page the app opens on, on this device. Applies at the next launch; no need to save.</span>
+    </div>
+    <div class="st-field">
       <span>Theme</span>
-      <Select label="Theme" items={themeItems} bind:value={themeChoice} />
+      <Select label="Theme" items={themeItems} bind:value={() => theme.mode, (v) => setTheme(v as ThemeMode)} />
     </div>
     <div class="st-field">
       <span>Interface size</span>

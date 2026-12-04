@@ -122,6 +122,11 @@ describe('ProjectPage', () => {
     expect(target.textContent).toContain(humanDate('2026-12-15'));
   });
 
+  it('header_bar_does_not_show_the_raw_slug', async () => {
+    const t = await open('/project/website');
+    expect(t.querySelector('header')?.textContent).not.toContain('website');
+  });
+
   it('header_has_no_project_name_hero_has_it_once', async () => {
     const t = await open('/project/website');
     expect(t.querySelector('header h1')?.textContent).not.toContain('Project 1');
@@ -153,6 +158,8 @@ describe('ProjectPage', () => {
     const el = document.querySelector<HTMLInputElement>('input[aria-label="Start date value"]')!;
     el.value = '2026-12-01';
     el.dispatchEvent(new Event('input', { bubbles: true }));
+    expect((await api.projects.list())[0].start_date).toBeNull();
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await vi.waitFor(async () => expect((await api.projects.list())[0].start_date).toBe('2026-12-01'));
   });
 
@@ -196,6 +203,7 @@ describe('ProjectPage', () => {
       const el = t.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
       el.value = v;
       el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); // date fields commit on blur
       await tick();
     };
     const click = (label: string) =>

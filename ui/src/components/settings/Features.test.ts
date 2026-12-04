@@ -10,6 +10,12 @@ const ids = () => listCommands(ctx).map((c) => c.id);
 beforeEach(() => FEATURES.forEach((f) => (features[f.name] = true)));
 
 describe('Features', () => {
+  it('lists the sidebar switches, Settings never among them', async () => {
+    const { target } = await mountSettings(Features);
+    for (const l of ['Today', 'Pinned', 'Views', 'Projects', 'Tickler', 'Archive']) expect(field(target, l)).toBeTruthy();
+    expect(FEATURES.some((f) => f.label === 'Settings')).toBe(false);
+  });
+
   it('lists every feature with a switch, all on by default but the shutdown ritual', async () => {
     const { target } = await mountSettings(Features);
     for (const f of FEATURES) expect(field(target, f.label).getAttribute('aria-checked')).toBe(f.name === 'shutdown' ? 'false' : 'true');

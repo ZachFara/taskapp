@@ -45,9 +45,10 @@ export function stepLabel(raw: string): string {
 // Named by the app after any write; the step label comes from the backend, not from the write.
 // A saved view's layout, grouping, sorting and filters change as the user looks around; that is not a step to announce
 // (`u` still undoes it).
+// An event delete is announced by the page, with the event's name.
 // The backend words every view save "Changed display of <name>"; the page announces the saves that matter (a filter
 // or a rename) itself, so the generic one is dropped.
-const QUIET = new Set(['views_save', 'views_save_project']);
+const QUIET = new Set(['views_save', 'views_save_project', 'events_delete']);
 const quiet = (label: string) => QUIET.has(label) || label.startsWith('Changed display of ');
 
 /** An undoable change the app names itself. */
@@ -68,12 +69,18 @@ export async function onWrote() {
 
 const message = (e: unknown, fallback: string) => (e as Partial<ErrorPayload>)?.message ?? fallback;
 
+/** A command from a key or the palette that threw: the owner sees why nothing happened. */
+export const fail = (e: unknown) => say({ label: message(e, 'That did not work'), tone: 'error' });
+// "Undid: moved ABC-3 to Backlog": the step's own words, lower-cased to read as one sentence.
+const named = (verb: string, label: string | null) => (label ? `${verb}: ${stepLabel(label).replace(/^./, (c) => c.toLowerCase())}` : verb);
+
 export async function runUndo(a: Api) {
   try {
+    const { undo: label } = await a.history.undoStatus();
     await a.history.undo();
     baseline = undefined;
     await refreshAll();
-    say({ label: 'Undone', tone: 'success', action: { run: 'redo', text: 'Redo' } });
+    say({ label: named('Undid', label), tone: 'success', action: { run: 'redo', text: 'Redo' } });
   } catch (e) {
     say({ label: message(e, 'Undo failed'), tone: 'error' });
   }
@@ -81,10 +88,11 @@ export async function runUndo(a: Api) {
 
 export async function runRedo(a: Api) {
   try {
+    const { redo: label } = await a.history.undoStatus();
     await a.history.redo();
     baseline = undefined;
     await refreshAll();
-    say({ label: 'Redone', tone: 'success', action: { run: 'undo', text: 'Undo' } });
+    say({ label: named('Redid', label), tone: 'success', action: { run: 'undo', text: 'Undo' } });
   } catch (e) {
     say({ label: message(e, 'Redo failed'), tone: 'error' });
   }

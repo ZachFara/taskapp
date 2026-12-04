@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import SectionHead from './SectionHead.svelte';
   import { onMount } from 'svelte';
   import { api } from '../../lib/api';
@@ -56,8 +57,8 @@
           <IconColorPicker label={`Icon and colour of ${label(c)}`} value={{ icon: c.icon, color: c.color }} onchange={(v) => edit(c, { icon: v.icon, color: v.color })} />
           <span class="es-meta">#{c.number}</span>
           <div class="es-name" onchange={(e) => edit(c, { name: val(e) || null })}><TextInput label={`Name of ${label(c)}`} placeholder="Unnamed" value={c.name ?? ''} /></div>
-          <div class="date" onchange={(e) => edit(c, { start_date: val(e) })}><TextInput type="date" label={`Start of ${label(c)}`} value={c.start_date} /></div>
-          <div class="date" onchange={(e) => edit(c, { end_date: val(e) })}><TextInput type="date" label={`End of ${label(c)}`} value={c.end_date} /></div>
+          <div class="date" use:dateCommit={(v) => edit(c, { start_date: v })}><TextInput type="date" label={`Start of ${label(c)}`} value={c.start_date} /></div>
+          <div class="date" use:dateCommit={(v) => edit(c, { end_date: v })}><TextInput type="date" label={`End of ${label(c)}`} value={c.end_date} /></div>
           <div class="es-tools"><IconButton icon="trash" label={`Delete ${label(c)}`} onclick={() => (doomed = c)} /></div>
         </li>
       {/each}
@@ -69,8 +70,8 @@
   <form class="es-add" onsubmit={(e) => { e.preventDefault(); void add(); }}>
     <IconColorPicker label="New cycle icon and colour" value={look} onchange={(v) => (look = v)} />
     <div class="es-name"><TextInput label="Cycle name" placeholder="Name (optional)" bind:value={name} /></div>
-    <div class="date"><TextInput type="date" label="Cycle start" bind:value={start} /></div>
-    <div class="date"><TextInput type="date" label="Cycle end" bind:value={end} /></div>
+    <div class="date" use:dateCommit={(v) => (start = v)}><TextInput type="date" label="Cycle start" value={start} /></div>
+    <div class="date" use:dateCommit={(v) => (end = v)}><TextInput type="date" label="Cycle end" value={end} /></div>
     <Button variant="primary" type="submit">Add cycle</Button>
   </form>
   {#if error}<p class="es-err" role="alert">{error}</p>{/if}

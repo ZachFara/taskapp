@@ -51,7 +51,13 @@ fn simulate(per_day: &[u32], open: u32) -> Vec<u32> {
     runs
 }
 
-fn forecast(all: &[Facts], cycle: Option<CycleId>, today: NaiveDate) -> Forecast {
+/// Issues in the status named Someday (`someday`) are not planned work, so they are not counted as open.
+fn forecast(
+    all: &[Facts],
+    cycle: Option<CycleId>,
+    someday: Option<i64>,
+    today: NaiveDate,
+) -> Forecast {
     let mut per_day = vec![0u32; usize::try_from(WINDOW).unwrap_or(0)];
     for d in all.iter().filter_map(|f| f.done) {
         let age = (today - d).num_days();
@@ -63,6 +69,7 @@ fn forecast(all: &[Facts], cycle: Option<CycleId>, today: NaiveDate) -> Forecast
     let open = u32::try_from(
         all.iter()
             .filter(|f| cycle.is_none_or(|c| f.issue.cycle_id == Some(c)))
+            .filter(|f| Some(f.issue.status_id.0) != someday)
             .filter(|f| {
                 matches!(
                     f.at(today),
@@ -109,7 +116,12 @@ pub async fn forecast_on(db: &Db, q: ForecastQuery, today: NaiveDate) -> Result<
         return Err(Error::NotFound(format!("cycle {}", id.0)));
     }
     let all = metrics::facts_for(db, q.filter).await?;
-    Ok(forecast(&all, q.cycle, today))
+    let someday = crate::statuses::list(db)
+        .await?
+        .into_iter()
+        .find(|s| s.name == "Someday")
+        .map(|s| s.id.0);
+    Ok(forecast(&all, q.cycle, someday, today))
 }
 
 /// The forecast for `q`, as of now.

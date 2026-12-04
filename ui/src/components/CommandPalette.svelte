@@ -7,6 +7,7 @@
   import type { Cycle, Issue, Label } from '../lib/bindings';
   import { listCommands, sectionOf, shortcutFor, type Command, type CommandPage, type Ctx } from '../lib/commands';
   import { rank } from '../lib/commands/match';
+  import { fail } from './undoState.svelte';
   import { replay } from '../lib/motion.svelte';
   import { selection } from '../lib/selection.svelte';
   import { issues, projects, statuses, views } from '../lib/stores.svelte';
@@ -154,6 +155,9 @@
     const items = page.load ? await page.load() : page.items instanceof Promise ? await page.items : undefined;
     if (stack[at]?.cmd.id !== c.id) return;
     stack[at] = { title: page.title, cmd: c, page: Array.isArray(items) ? { ...page, items } : page, loading: false };
+    // A page that marks the current value starts on it, not on the first row.
+    const now = Array.isArray(items) && !page.multi ? items.findIndex((i) => i.checked) : -1;
+    if (now > 0) active = now;
   }
 
   // A key on a page command (`s`, `d`) opens the menu straight at that page.
@@ -217,7 +221,11 @@
         id: `page:${it.id}`, label: it.label, keywords: it.keywords, group: top.title, icon: it.icon, status: it.status, entity: it.entity,
         checked: typeof it.checked === 'function' ? it.checked() : it.checked,
         run: async () => {
-          await it.run();
+          try {
+            await it.run();
+          } catch (e) {
+            return fail(e);
+          }
           if (top.page.multi) {
             const again = (await Promise.resolve(top.cmd.page!(ctx()))) as Page;
             stack[stack.length - 1] = { ...top, page: { ...again, items: await again.items } };
@@ -230,7 +238,14 @@
     const q = query.trim();
     // Issues come from the backend already matched, so they are listed as found and never re-ranked by letters.
     const others = rank(q, rows.filter((r) => !isIssue(r)).map((r) => ({ ...r, keywords: [r.label, ...(r.keywords ?? [])] })), recent.map((r) => r.id)) as Row[];
-    const ranked = parsed || !q || issuesOnly ? rows : [...rows.filter(isIssue), ...others];
+    // A typed page or command name beats issue matches (exact first); other loose matches follow the issues.
+    const lq = q.toLowerCase();
+    const named = (r: Row) => {
+      const l = r.label.toLowerCase().replace(/…$/, '');
+      return l === lq ? 2 : l.split(' ').some((_, i, w) => w.slice(i).join(' ').startsWith(lq)) ? 1 : 0;
+    };
+    const strong = others.filter((r) => named(r)).sort((a, b) => named(b) - named(a));
+    const ranked = parsed || !q || issuesOnly ? rows : [...strong, ...rows.filter(isIssue), ...others.filter((r) => !named(r))];
     const out: { name: string; rows: Row[] }[] = [];
     if (!top && !q && !issuesOnly) {
       const recents = recent
@@ -284,10 +299,16 @@
     }
     // A command that opens a page keeps the menu; a plain command closes it first so focus returns to the screen.
     if (!isPage && !(row.more)) close();
-    await row.run();
+    try {
+      await row.run();
+    } catch (e) {
+      fail(e);
+    }
   }
 
   const back = () => (stack.length ? (stack.pop(), (query = '')) : close());
+  // A menu a key opened at its page (`s`) has no command list behind it: Esc closes it.
+  const escape = () => (startPage && stack.length === 1 ? close() : back());
 
   function onkeydown(e: KeyboardEvent) {
     const n = flat.length;
@@ -321,7 +342,7 @@
       aria-label="Command palette"
       aria-describedby={undefined}
       onOpenAutoFocus={(e) => { e.preventDefault(); inputEl?.focus(); }}
-      onEscapeKeydown={(e) => { e.preventDefault(); back(); }}
+      onEscapeKeydown={(e) => { e.preventDefault(); escape(); }}
     >
       <Dialog.Title class="cp-sr">Command menu</Dialog.Title>
       <div class="field">

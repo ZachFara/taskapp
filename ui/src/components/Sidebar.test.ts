@@ -5,8 +5,9 @@ import { createMockApi, fixtures } from '../lib/api.mock';
 import { remove } from '../lib/rowActions';
 import { refreshAll } from '../lib/stores.svelte';
 import { rowUi } from '../lib/rowUi.svelte';
-import { sidebarPrefs } from '../lib/sidebarPrefs.svelte';
+import { sidebarPrefs, viewUse } from '../lib/sidebarPrefs.svelte';
 import Sidebar from './Sidebar.svelte';
+import { FEATURES, features, type Feature } from '../lib/features.svelte';
 import { setTooltips } from '../lib/tooltips.svelte';
 
 const def = { filter: null, sorts: [], group_by: null, layout: 'List' as const, columns: [], include_archived: false };
@@ -51,7 +52,9 @@ async function open(api: Api = createMockApi(seed)) {
 }
 beforeEach(() => {
   vi.stubGlobal('open', vi.fn());
-  sidebarPrefs.showProjects = true; // the list most tests use; the tests of the switch turn it off
+  // The full lists most tests use; the tests of the switches turn them off.
+  sidebarPrefs.showProjects = true;
+  sidebarPrefs.showViews = true;
 });
 afterEach(() => {
   unmount(app);
@@ -65,6 +68,16 @@ describe('Sidebar', () => {
     expect(names('[aria-label=Pinned]')).toEqual(['Alpha']);
     await pick('Alpha', /^Unpin Alpha$/);
     expect(names('[aria-label=Pinned]')).toEqual([]);
+  });
+
+  it('pinned_view_shows_its_own_icon_and_colour', async () => {
+    const api = createMockApi({ ...seed, views: [{ ...seed.views[0], icon: 'icon:board', color: 'red' }, ...seed.views.slice(1)] });
+    await api.pins.pin('View', '1', null);
+    await api.pins.pin('Url', 'https://a.example', 'Docs');
+    await open(api);
+    const [view, url] = [...document.querySelectorAll('[aria-label=Pinned] a')];
+    expect(view.querySelector('.entity')?.getAttribute('data-color')).toBe('red');
+    expect(url.querySelector('.entity')).toBeNull();
   });
 
   it('pinned_section_lists_and_reorders', async () => {
@@ -148,8 +161,8 @@ describe('Sidebar', () => {
   it('top_items_and_settings_navigate', async () => {
     await open();
     const link = (t: string) => [...document.querySelectorAll('a')].find((a) => a.textContent === t)!;
-    link('My issues').click();
-    expect(location.pathname).toBe('/my');
+    link('Today').click();
+    expect(location.pathname).toBe('/today');
     link('Settings').click();
     expect(location.pathname).toBe('/settings/general');
   });
@@ -325,11 +338,44 @@ describe('Sidebar icons', () => {
 });
 
 describe('Sidebar without an inbox', () => {
-  it('lists no Inbox link and keeps My issues', async () => {
+  it('lists no Inbox or My issues link and starts with Today', async () => {
     await open();
     const links = [...document.querySelectorAll('nav a')].map((a) => a.textContent?.trim());
     expect(links).not.toContain('Inbox');
-    expect(links).toContain('My issues');
+    expect(links).not.toContain('My issues');
+    expect(links[0]).toBe('Today');
+  });
+});
+
+describe('Sidebar switches', () => {
+  const names = () => [...document.querySelectorAll('nav a')].map((a) => a.textContent?.trim());
+  const more = async () => (document.querySelector<HTMLElement>('nav section[aria-label="More"] button.head')?.click(), await settle());
+  const section = (label: string) => document.querySelector(`nav section[aria-label="${label}"]`);
+  // Sidebar loads the switches from settings on mount, so a test sets them there.
+  const set = (api: Api, on: boolean, ...fs: Feature[]) => Promise.all(fs.map((f) => api.settings.set(FEATURES.find((x) => x.name === f)!.key, on)));
+  afterEach(() => FEATURES.forEach((f) => (features[f.name] = f.name !== 'shutdown')));
+
+  it('each switch hides its row or section', async () => {
+    const api = createMockApi(seed);
+    await api.pins.pin('View', '1', 'One');
+    await open(api);
+    await more();
+    expect(names()).toEqual(expect.arrayContaining(['Today', 'Tickler', 'Archive']));
+    for (const l of ['Pinned', 'Views', 'Projects', 'More']) expect(section(l), l).not.toBeNull();
+    unmount(app);
+    await set(api, false, 'today', 'tickler', 'archive', 'pinned', 'views', 'projects');
+    await open(api);
+    await more();
+    for (const l of ['Today', 'Tickler', 'Archive']) expect(names(), l).not.toContain(l);
+    for (const l of ['Pinned', 'Views', 'Projects']) expect(section(l), l).toBeNull();
+    expect(names()).toContain('Settings');
+  });
+
+  it('More hides when every page under it is off', async () => {
+    const api = createMockApi(seed);
+    await set(api, false, 'process_inbox', 'time_blocking', 'next_actions', 'tickler', 'goals', 'waiting', 'events', 'cycles');
+    await open(api);
+    expect(section('More')).toBeNull();
   });
 });
 
@@ -349,9 +395,9 @@ describe('Sidebar tooltips', () => {
 
   it('a section link shows the go-to key', async () => {
     await open();
-    const t = await tip([...document.querySelectorAll('nav a')].find((a) => a.textContent?.includes('My issues'))!);
-    expect(t).toContain('My issues');
-    expect(t).toMatch(/G\s*M|GM/);
+    const t = await tip([...document.querySelectorAll('nav a')].find((a) => a.textContent?.includes('Today'))!);
+    expect(t).toContain('Today');
+    expect(t).toMatch(/G\s*Y|GY/);
   });
 });
 
@@ -377,14 +423,14 @@ describe('Sidebar project views, pinned folders and the projects switch', () => 
     expect(row('Roadmap').getAttribute('style')).toContain('--depth: 1');
   });
 
-  it('projects are hidden by default and a right-click switch shows them, remembered on this device', async () => {
+  it('projects show only those under way or pinned by default, and a right-click switch lists all, remembered on this device', async () => {
     sidebarPrefs.showProjects = false;
     await open();
-    const first = fixtures.projects[0].name;
-    expect(names('[aria-label=Projects]')).toEqual(['All projects']);
+    const [first, ...going] = fixtures.projects.map((p) => p.name); // the first is Planned, the others In progress
+    expect(names('[aria-label=Projects]')).toEqual([...going, 'All projects']);
     document.querySelector('[aria-label=Projects] .head')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     flushSync();
-    await vi.waitFor(() => menuItem(/^Show projects in the sidebar$/).click());
+    await vi.waitFor(() => menuItem(/^Show all projects in the sidebar$/).click());
     await settle();
     expect(names('[aria-label=Projects]')).toContain(first);
     expect(localStorage.getItem('sidebar.showProjects')).toBe('1');
@@ -406,5 +452,48 @@ describe('Sidebar project views, pinned folders and the projects switch', () => 
     expect(pinned().filter((t) => t?.includes('Alpha'))).toHaveLength(1);
     await pick('Work', /^Unpin Work$/);
     expect(pinned().filter((t) => t?.includes('Alpha'))).toHaveLength(0);
+  });
+});
+
+describe('the compact sidebar', () => {
+  afterEach(() => {
+    for (const k of Object.keys(viewUse)) delete viewUse[k];
+    localStorage.clear();
+  });
+  const many = { ...fixtures, views: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name, i) => ({ id: i + 1, name, def, position: i })) };
+
+  it('lists the six views opened most on this device, in their own order, then All views', async () => {
+    sidebarPrefs.showViews = false;
+    viewUse[8] = 5;
+    viewUse[7] = 2;
+    await open(createMockApi(many));
+    expect(names('[aria-label=Views]')).toEqual(['A', 'B', 'C', 'D', 'G', 'H', 'All views']);
+    // short-list rows are not dragged around: they have no place in the folder tree
+    expect(document.querySelector('[aria-label=Views] [data-drag]')).toBeNull();
+  });
+
+  it('counts a view each time it is opened', async () => {
+    const api = createMockApi(many);
+    setApi(api);
+    app = mount(Sidebar, { target: document.body, props: { route: '/view/3' } });
+    await settle();
+    expect(viewUse[3]).toBe(1);
+    expect(JSON.parse(localStorage.getItem('sidebar.viewUse')!)).toEqual({ 3: 1 });
+  });
+
+  it('folds rare pages into More, closed at first, and keeps Review and Settings in view', async () => {
+    await open();
+    const more = document.querySelector<HTMLButtonElement>('[aria-label=More] .head')!;
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(names('[aria-label=More]')).toEqual([]);
+    more.click();
+    await settle();
+    expect(names('[aria-label=More]')).toEqual(expect.arrayContaining(['Tickler', 'Goals', 'Waiting for', 'Events', 'Cycles']));
+    expect(names('[aria-label=Review]')).toEqual(['Weekly review', 'Dashboard', 'Decisions', 'Archive', 'Settings']);
+  });
+
+  it('hides Pinned while nothing is pinned', async () => {
+    await open();
+    expect(document.querySelector('[aria-label=Pinned]')).toBeNull();
   });
 });

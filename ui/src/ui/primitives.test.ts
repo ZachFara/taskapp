@@ -118,6 +118,12 @@ describe('glyphs', () => {
       return document.querySelectorAll('rect').length === 3 ? document.querySelectorAll('rect.on').length : -1;
     });
     expect(bars).toEqual([0, 1, 2, 3, 3]);
+    document.body.innerHTML = '';
+    render(PriorityGlyph, { level: 4 });
+    expect(document.querySelector('.bang')).not.toBeNull(); // urgent differs from High by shape, not only colour
+    document.body.innerHTML = '';
+    render(PriorityGlyph, { level: 3 });
+    expect(document.querySelector('.bang')).toBeNull();
   });
 });
 

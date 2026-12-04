@@ -25,6 +25,7 @@ const fixedKinds: Record<FixedField, PropertyKind> = {
   Title: 'Text', Status: 'Select', StatusCategory: 'Select', Priority: 'Number', Project: 'Select',
   Milestone: 'Number', Cycle: 'Select', Label: 'MultiSelect', LabelGroup: 'Select', Parent: 'Number', StartDate: 'Date',
   DueDate: 'Date', Estimate: 'Number', Points: 'Number', Depth: 'Text', Repeat: 'Text', WaitingOn: 'Text', FollowUp: 'Date', HiddenUntil: 'Date', CreatedAt: 'Date', UpdatedAt: 'Date', CompletedAt: 'Date', Archived: 'Checkbox', RelationKind: 'Select',
+  CreatedBy: 'Select', ChangedBy: 'Select',
   ProjectStatus: 'Select', TargetDate: 'Date', Progress: 'Number', ProgressChart: 'Number', IssueCount: 'Number',
 };
 export const fixedKind = (f: FixedField) => fixedKinds[f];

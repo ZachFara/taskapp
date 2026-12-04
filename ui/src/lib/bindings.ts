@@ -1152,6 +1152,27 @@ export const commands = {
 	 * # Errors
 	 * As that command.
 	 */
+	historyRevertStep: (step: number, options?: InvokeOptions) => __TAURI_INVOKE<UndoStatus>("history_revert_step", { step }, options),
+	/**
+	 * Forwards to the command of the same name.
+	 * 
+	 * # Errors
+	 * As that command.
+	 */
+	historySince: (options?: InvokeOptions) => __TAURI_INVOKE<SinceReport>("history_since", undefined, options),
+	/**
+	 * Forwards to the command of the same name.
+	 * 
+	 * # Errors
+	 * As that command.
+	 */
+	historyMarkSeen: (at: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("history_mark_seen", { at }, options),
+	/**
+	 * Forwards to the command of the same name.
+	 * 
+	 * # Errors
+	 * As that command.
+	 */
 	settingsGet: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<Value | null>("settings_get", { key }, options),
 	/**
 	 * Forwards to the command of the same name.
@@ -1324,6 +1345,8 @@ export type Change = {
 	field: string,
 	old_value: Value | null,
 	new_value: Value | null,
+	/**  The AI's name when it gave one (`--agent`, `TASKAPP_AGENT`, the MCP client). */
+	agent: string | null,
 };
 
 export type ChangeSource = "Ui" | "Agent" | "Cli" | "RemindersImport" | "Migration" | "System" | "Undo" | "Redo";
@@ -1532,7 +1555,11 @@ export type FixedField = "Title" | "Status" | "StatusCategory" | "Priority" | "P
 /**  Project views only: the project's issues, archived ones left out. */
 "IssueCount" | 
 /**  Project views only: shows progress as a percent with a scope and completed sparkline; sorts and filters as `Progress`. */
-"ProgressChart";
+"ProgressChart" | 
+/**  Issues only: who filed it, "You", "AI" or "Imported". */
+"CreatedBy" | 
+/**  Issues only: who changed it last, "You", "AI" or "Imported". */
+"ChangedBy";
 
 /**
  *  Active-kind days over cycle-time days, per finished issue that has a cycle time above zero (`n` of them).
@@ -1712,6 +1739,10 @@ export type IssueStats = {
 	sub_done: number,
 	relations: number,
 	comments: number,
+	/**  Who filed it: "You", "Imported", or the AI's name ("AI" when it gave none). `None` before history began. */
+	created_by: string | null,
+	/**  Who changed it last, in the same words. */
+	changed_by: string | null,
 };
 
 export type IssueTemplate = {
@@ -2062,6 +2093,9 @@ export type ResolvedPin = {
 	archived: boolean,
 	/**  A UI route, or the external URL. */
 	route: string,
+	/**  The pinned view's, project's or cycle's saved icon and palette colour; `None` for the rest. */
+	icon: string | null,
+	color: string | null,
 };
 
 export type SavedView = {
@@ -2093,6 +2127,34 @@ export type ShutdownState = {
 	done_today: boolean,
 	/**  Days in a row finished, ending today (or yesterday, until today is finished). */
 	streak: number,
+};
+
+export type SinceReport = {
+	since: string,
+	/**  When the report was made; mark seen up to here so nothing that came in meanwhile is skipped. */
+	until: string,
+	/**  Newest first. */
+	steps: SinceStep[],
+	/**  Every issue the steps name, as it is now. */
+	issues: Issue[],
+	filed_by_you: number,
+};
+
+/**  One step by someone else: what it filed, changed and commented on. */
+export type SinceStep = {
+	/**  `None` for changes made outside any step; those cannot be reverted. */
+	step: number | null,
+	label: string,
+	source: ChangeSource,
+	/**  The AI's name when it gave one, such as "Curia". */
+	agent: string | null,
+	/**  When its newest change happened. */
+	at: string,
+	created: IssueId[],
+	/**  Issues it edited but did not create. */
+	changed: IssueId[],
+	/**  One entry per comment it added. */
+	commented: IssueId[],
 };
 
 /**  A source row that will not be imported. `row` counts from 1 (CSV: the header is row 1). */

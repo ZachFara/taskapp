@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeTab, cycleTab, follow, jumpTab, openTab, startRoute, switchTab, tabs } from './tabs.svelte';
+import { closeTab, cycleTab, follow, home, jumpTab, launchRoute, openTab, setLaunchRoute, startRoute, switchTab, tabs } from './tabs.svelte';
 
 const saved = () => JSON.parse(localStorage.getItem('cairn.tabs') ?? 'null');
 
@@ -63,10 +63,26 @@ describe('tabs', () => {
   });
 
   it('starts on the saved active tab when there are several, else where the window opened', () => {
-    expect(startRoute('/')).toBe('/');
+    expect(startRoute('/')).toBe('/today');
+    expect(startRoute('/cycles')).toBe('/cycles');
     openTab('/inbox');
     switchTab(1);
     expect(startRoute('/')).toBe('/inbox');
+  });
+});
+
+describe('the launch page', () => {
+  it('the window opening on / shows Today unless another page is chosen on this device', () => {
+    expect(home('/')).toBe('/today');
+    setLaunchRoute('/view/3');
+    expect(home('/')).toBe('/view/3');
+    expect(home('/cycles')).toBe('/cycles');
+    expect(localStorage.getItem('cairn.launchPage')).toBe('/view/3');
+  });
+
+  it.each(['https://x.test', '//x.test', '/'])('ignores a saved choice that is not an app page: %s', (raw) => {
+    localStorage.setItem('cairn.launchPage', raw);
+    expect(launchRoute()).toBe('/today');
   });
 });
 

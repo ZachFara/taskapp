@@ -2,6 +2,7 @@
   import SectionHead from './SectionHead.svelte';
   import { onMount } from 'svelte';
   import { api } from '../../lib/api';
+  import { plain } from '../../lib/syncStatus.svelte';
   import Button from '../../ui/Button.svelte';
   import Switch from '../../ui/Switch.svelte';
   import TextInput from '../../ui/TextInput.svelte';
@@ -20,7 +21,7 @@
     remote = ((await api.settings.get('export_remote')) as string | null) ?? '';
     last = (await api.settings.get('last_remote_sync')) as typeof last;
     const state = (await api.sync.status()).export;
-    behind = typeof state === 'object' && 'Error' in state ? state.Error.message : '';
+    behind = typeof state === 'object' && 'Error' in state ? plain(state.Error.message) : '';
   });
 
   $effect(() => {

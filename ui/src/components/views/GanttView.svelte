@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { cssDelta, cssPoint } from '../../lib/zoom';
+  import { plural } from '../../lib/plural';
   import FieldValue from '../display/FieldValue.svelte';
   import { emptyCtx, loadCtx, type Ctx } from '../display/types';
   import { untrack } from 'svelte';
@@ -6,7 +8,7 @@
   import { api } from '../../lib/api';
   import type { Issue, IssuePatch, Milestone, Project, Relation, Reschedule, SavedView, Status, ViewDef } from '../../lib/bindings';
   import { shortcutFor } from '../../lib/commands/registry';
-  import { ZOOMS, addDays, axis, buildRows, dayDiff, dragDates, localDay, range, saturdays, shiftLocalDays, unscheduled, zoomBy, type Row, type Zoom } from '../../lib/gantt';
+  import { ZOOMS, addDays, axis, buildRows, dayDiff, dragDates, range, saturdays, shiftLocalDays, unscheduled, zoomBy, type Row, type Zoom } from '../../lib/gantt';
   import Button from '../../ui/Button.svelte';
   import EmptyState from '../../ui/EmptyState.svelte';
   import EntityIcon from '../../ui/EntityIcon.svelte';
@@ -18,15 +20,17 @@
   import Tabs from '../../ui/Tabs.svelte';
   import Toast from '../../ui/Toast.svelte';
   import { onRowsChanged } from './onRowsChanged';
+  import { workspaceToday } from './today.svelte';
 
   // The projects route mounts this without a view, which selects projects mode. `today` is a prop so tests are not clock-bound.
   let {
     view = null,
     // A project view lays out its own projects, not issues.
     mode = view && view.entity !== 'project' ? 'issues' : 'projects',
-    today = localDay(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone),
+    today: fixedToday,
     embedded = view !== null,
   }: { view?: SavedView | null; mode?: 'issues' | 'projects'; today?: string; embedded?: boolean } = $props();
+  const today = $derived(fixedToday ?? workspaceToday());
 
   const ALL: ViewDef = { filter: null, sorts: [], group_by: null, layout: 'Gantt', columns: [], include_archived: false };
   // Must equal --row-h-compact: arrows and bar tops are computed in JS.
@@ -155,7 +159,7 @@
     drag = { id: r.id, mode, x0: e.clientX, dx: 0 };
   }
   function move(e: MouseEvent) {
-    if (drag) drag.dx = e.clientX - drag.x0;
+    if (drag) drag.dx = cssDelta(e.clientX - drag.x0);
   }
   const up = () => (drag ? guarded(commit) : undefined);
   async function commit() {
@@ -187,7 +191,7 @@
   async function drop(e: DragEvent) {
     e.preventDefault();
     if (dragIssue === null) return;
-    const x = e.clientX - (canvas?.getBoundingClientRect().left ?? 0);
+    const x = cssPoint(e.clientX) - (canvas?.getBoundingClientRect().left ?? 0);
     const id = dragIssue;
     dragIssue = null;
     await guarded(() => api.issues.update(id, { start_date: addDays(span.start, Math.floor(x / dw)) }));
@@ -337,7 +341,7 @@
       </div>
     </div>
     {#if loaded && !hasBars}
-      <div class="empty-layer">{#if mode === 'projects'}<EmptyState title="Nothing scheduled" hint="{rows.filter((r) => r.undated).length} of {projectList.length} projects have no dates. Open one and set its start or target date." />{:else}<EmptyState title="Nothing scheduled" hint="Give issues a start date and a due date, or drag one from the Unscheduled band onto a day." />{/if}</div>
+      <div class="empty-layer">{#if mode === 'projects'}<EmptyState title="Nothing scheduled" hint="{rows.filter((r) => r.undated).length} of {plural(projectList.length, 'project')} {projectList.length === 1 ? 'has' : 'have'} no dates. Open one and set its start or target date." />{:else}<EmptyState title="Nothing scheduled" hint="Give issues a start date and a due date, or drag one from the Unscheduled band onto a day." />{/if}</div>
     {/if}
   </div>
 
@@ -419,6 +423,7 @@
   .arrows :global(marker path) { fill: currentColor; stroke: none; }
 
   /* A bar is its status colour (--bc) as a tint with a stronger edge; the title sits inside or just right of it. */
+  .line { user-select: none; }
   .bar { --bc: var(--accent); position: absolute; top: var(--s-2); z-index: 2; height: calc(var(--row-h-compact) - 2 * var(--s-2) - 1px); box-sizing: border-box; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bc) 30%, var(--sheet)); border: 1px solid color-mix(in srgb, var(--bc) 75%, transparent); border-left-width: var(--s-2); color: var(--ink); cursor: grab; display: flex; align-items: center; transition: filter var(--dur-1) var(--ease); }
   .bar:hover { filter: brightness(1.15); }
   .bar.dragging { cursor: grabbing; outline: 2px solid var(--focus); }

@@ -162,6 +162,7 @@
   :global(.st-status::before) { content: ''; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--muted); }
   :global(.st-status[data-state='ok']::before) { background: var(--positive); }
   :global(.st-status[data-state='warn']::before) { background: var(--warning); }
+  :global(.st-status[data-state='error']::before) { background: var(--signal); }
   :global(.st-form) { display: grid; gap: var(--s-7); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
   :global(.st-field) { display: grid; gap: var(--s-3); align-content: start; }
   :global(.st-field > span:first-child) { font-weight: 600; font-size: var(--fs-md); }

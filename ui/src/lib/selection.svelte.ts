@@ -35,6 +35,10 @@ export function createSelection() {
       const to = Math.min(cols.length - 1, Math.max(0, at + delta));
       focused = cols[to][Math.min(Math.max(0, cols[at].indexOf(focused)), cols[to].length - 1)];
     },
+    /** Whether a view on the current page draws this row; a focus or selection left behind by another page is not. */
+    shows(id: number | null) {
+      return id !== null && columns.some((c) => c.includes(id));
+    },
     get peeked() {
       return peeked;
     },
@@ -79,3 +83,18 @@ export function createSelection() {
 }
 
 export const selection = createSelection();
+
+/** A page that lists issues outside the views publishes their ids in order, so j/k/x/s and the command menu act on its rows. */
+export function publishRows(ids: () => number[]) {
+  $effect(() => {
+    selection.setColumns([[...new Set(ids())]]);
+    return () => selection.setColumns([]);
+  });
+}
+
+/** Spread on a row: marks it focused or selected for the shared `[data-row]` styles in base.css. */
+export const rowState = (id: number) => ({
+  'data-row': '',
+  'aria-current': selection.focused === id ? ('true' as const) : undefined,
+  'data-selected': selection.selected.includes(id) ? '' : undefined,
+});

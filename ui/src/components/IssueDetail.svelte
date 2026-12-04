@@ -12,12 +12,11 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import StatusGlyph from '../ui/StatusGlyph.svelte';
   import TextInput from '../ui/TextInput.svelte';
-  import { dateOf, dateTime, humanDate } from './detail/format';
+  import { dateTime, when } from './detail/format';
   import { workspaceZone } from './views/dates';
-  import Comments from './detail/Comments.svelte';
   import FocusLog from './detail/FocusLog.svelte';
   import Description from './detail/Description.svelte';
-  import History from './detail/History.svelte';
+  import Activity from './detail/Activity.svelte';
   import Properties from './detail/Properties.svelte';
   import Relations from './detail/Relations.svelte';
   import SimilarIssues from './detail/SimilarIssues.svelte';
@@ -103,12 +102,12 @@
       .then((l) => (siblings = l.map((i) => i.key)));
   });
 
-  const open = (k: string) => (onopen ? onopen(k) : navigate(`/issue/${k}`));
   // Closing the full page never leaves the app: back when there is somewhere to go back to, else home.
   const close = () => (onclose ? onclose() : history.length > 1 ? history.back() : navigate('/'));
   const step = (d: number) => {
     const at = siblings.indexOf(key) + d;
-    if (siblings.indexOf(key) >= 0 && siblings[at]) open(siblings[at]);
+    // On the page the arrows replace the entry, so Close goes back to the list it was opened from, not the last neighbour.
+    if (siblings.indexOf(key) >= 0 && siblings[at]) (onopen ?? ((k: string) => navigate(`/issue/${k}`, true)))(siblings[at]);
   };
   const togglePin = () => act(pin ? api.pins.unpin(pin.pin.id) : api.pins.pin('Issue', issue!.key, issue!.title));
   const toggleArchive = () => act(issue!.archived_at ? api.issues.restore(issue!.id) : api.issues.archive(issue!.id));
@@ -194,9 +193,13 @@
         {:else}
           <h2><button type="button" aria-label="Title" onclick={startTitle}>{issue.title}</button></h2>
         {/if}
-        {#if issue.archived_at}<p class="arch">Archived {humanDate(dateOf(issue.archived_at))}</p>{/if}
-        {#if isOn('process_inbox') && issue.hidden_until === null}<p class="focus-entry"><Button variant="quiet" icon="clock" onclick={() => dispatchEvent(new CustomEvent('command:palette.open', { detail: { page: 'issue.defer' } }))}>Defer</Button></p>{/if}
-        {#if isOn('focus')}<p class="focus-entry"><Button variant="quiet" onclick={() => navigate(`/focus/${issue!.key}`)}>Focus on this issue</Button></p>{/if}
+        {#if issue.archived_at}<p class="arch">Archived {when(issue.archived_at, tz)}</p>{/if}
+        {#if (isOn('process_inbox') && issue.hidden_until === null) || isOn('focus')}
+          <p class="focus-entry">
+            {#if isOn('process_inbox') && issue.hidden_until === null}<Button variant="quiet" icon="clock" onclick={() => dispatchEvent(new CustomEvent('command:palette.open', { detail: { page: 'issue.defer' } }))}>Defer</Button>{/if}
+            {#if isOn('focus')}<Button variant="quiet" onclick={() => navigate(`/focus/${issue!.key}`)}>Focus on this issue</Button>{/if}
+          </p>
+        {/if}
       </div>
       {#if error}<p role="alert" class="error">{error}</p>{/if}
       <div class="cols">
@@ -209,8 +212,7 @@
           <IssueEvents {issue} {act} {rev} />
           <IssueDecisions {issue} {rev} />
           <IssueLinks {issue} {act} {rev} />
-          <Comments {issue} {act} {rev} />
-          <History {issue} {rev} />
+          <Activity {issue} {act} {rev} />
         </main>
         <aside aria-label="Details">
           <h3>Details</h3>
@@ -246,7 +248,7 @@
   h2 button { display: block; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.03em; line-height: var(--lh-tight); }
   h2 button:hover { text-decoration: underline dotted; text-underline-offset: var(--s-2); }
   .arch { font-weight: 700; color: var(--signal); }
-  .focus-entry { margin: 0; }
+  .focus-entry { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-3); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--panel-w) - var(--s-4)); }
   main { display: grid; align-content: start; gap: var(--s-6); padding: var(--s-7) var(--s-8) var(--s-10); min-width: 0; }
   aside { padding: var(--s-7); background: var(--card); border-left: 1px solid var(--border); position: relative; overflow: hidden; }

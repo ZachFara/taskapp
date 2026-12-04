@@ -510,6 +510,9 @@ pub struct ResolvedPin {
     pub archived: bool,
     /// A UI route, or the external URL.
     pub route: String,
+    /// The pinned view's, project's or cycle's saved icon and palette colour; `None` for the rest.
+    pub icon: Option<String>,
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
@@ -609,6 +612,10 @@ pub enum FixedField {
     IssueCount,
     /// Project views only: shows progress as a percent with a scope and completed sparkline; sorts and filters as `Progress`.
     ProgressChart,
+    /// Issues only: who filed it, "You", "AI" or "Imported".
+    CreatedBy,
+    /// Issues only: who changed it last, "You", "AI" or "Imported".
+    ChangedBy,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
@@ -828,6 +835,10 @@ pub struct IssueStats {
     pub sub_done: u32,
     pub relations: u32,
     pub comments: u32,
+    /// Who filed it: "You", "Imported", or the AI's name ("AI" when it gave none). `None` before history began.
+    pub created_by: Option<String>,
+    /// Who changed it last, in the same words.
+    pub changed_by: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -895,6 +906,8 @@ pub struct Change {
     pub field: String,
     pub old_value: Option<Value>,
     pub new_value: Option<Value>,
+    /// The AI's name when it gave one (`--agent`, `TASKAPP_AGENT`, the MCP client).
+    pub agent: Option<String>,
 }
 
 /// What undo and redo would do next: the label of the step, or `None` when the stack is empty.

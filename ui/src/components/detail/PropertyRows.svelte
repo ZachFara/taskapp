@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import type { PropertyDef, Value } from '../../lib/bindings';
   import Button from '../../ui/Button.svelte';
   import Checkbox from '../../ui/Checkbox.svelte';
   import Pill from '../../ui/Pill.svelte';
   import TextInput from '../../ui/TextInput.svelte';
-  import { isDate } from './format';
   import OptionList from './OptionList.svelte';
   import PropertyRow from './PropertyRow.svelte';
 
@@ -41,7 +41,7 @@
         {:else if d.kind === 'Checkbox'}
           <span class="inline"><Checkbox label={d.name} bind:checked={() => v === true, (on) => setProp(d.key, on)} /> {d.name}</span>
         {:else if d.kind === 'Date'}
-          <TextInput type="date" label={d.name} value={typeof v === 'string' ? v : ''} oninput={(e) => { const t = (e.currentTarget as HTMLInputElement).value; if (isDate(t)) setProp(d.key, t || null); }} />
+          <span style="display: contents" use:dateCommit={(t) => setProp(d.key, t || null)}><TextInput type="date" label={d.name} value={typeof v === 'string' ? v : ''} /></span>
         {:else}
           <form class="stack" onsubmit={(e) => { e.preventDefault(); close(); setProp(d.key, draft.trim() === '' ? null : d.kind === 'Number' ? Number(draft) : draft); }}>
             <TextInput type={d.kind === 'Number' ? 'number' : 'text'} label={`${d.name} value`} value={v === null ? '' : String(v)} oninput={(e) => (draft = (e.currentTarget as HTMLInputElement).value)} />

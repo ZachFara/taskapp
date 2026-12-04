@@ -7,7 +7,7 @@ export type ActiveViewContext = {
 };
 
 /**
- * Tracks the currently mounted issue view (saved view, My issues, or project issues)
+ * Tracks the currently mounted issue view (saved view or project issues)
  * so QuickAdd and issue creation inherit its filters and open created issues inside it.
  */
 export const viewContext = $state<ActiveViewContext>({

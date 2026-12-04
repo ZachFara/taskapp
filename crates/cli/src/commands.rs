@@ -11,8 +11,8 @@ use taskapp_core::{
     IssuePatch, LinkKind, Measure, NewIssue, PinId, PinKind, ProgressScope, PropertyDef,
     PropertyKind, Relation, RelationKind, Result, SelectOption, TemplateId, ViewDef, ViewId,
     ViewTemplateId, attachments, backup, comments, cycles, events, focus, history, import,
-    insights, issues, label_groups, labels, links, metrics, pins, project_statuses, projects,
-    properties, quickadd, relations, search, statuses, templates, undo, view_templates, views,
+    insights, issues, label_groups, labels, links, pins, project_statuses, projects, properties,
+    quickadd, relations, search, statuses, templates, undo, view_templates, views,
 };
 
 use crate::{
@@ -28,13 +28,13 @@ pub async fn run(db: &Db, dir: &Path, cmd: Cmd) -> Result<Value> {
         Cmd::Api(crate::ApiCmd::Call { name, args }) => {
             let args = serde_json::from_str(&args)
                 .map_err(|e| Error::Invalid(format!("arguments must be a JSON object: {e}")))?;
-            crate::api::call(db, dir, &name, args).await
+            taskapp_core::api::call(db, dir, SRC, &name, args).await
         }
-        Cmd::Undo => val(undo::undo(db).await?),
+        Cmd::Undo => val(undo::undo_for(db, SRC).await?),
         Cmd::Setup { name, key, tz } => {
             val(taskapp_core::workspace::setup(db, &name, &key, tz.as_deref()).await?)
         }
-        Cmd::Redo => val(undo::redo(db).await?),
+        Cmd::Redo => val(undo::redo_for(db, SRC).await?),
         Cmd::Template(cmd) => template(db, cmd).await,
         Cmd::Insights(cmd) => insights(db, cmd).await,
         Cmd::Event(cmd) => event(db, cmd).await,
@@ -154,10 +154,10 @@ async fn add(db: &Db, text: &str, tz: Option<&str>) -> Result<Value> {
     if text.trim().is_empty() {
         return Err(Error::Invalid("quick-add text is empty".into()));
     }
-    let zone = tz
-        .map(str::to_owned)
-        .or_else(|| std::env::var("TZ").ok().filter(|z| !z.is_empty()))
-        .unwrap_or_else(|| "UTC".to_string());
+    let zone = match tz {
+        Some(tz) => tz.to_owned(),
+        None => taskapp_core::workspace::status(db).await?.timezone,
+    };
     let parsed = chrono_tz::Tz::from_str(&zone)
         .map_err(|_| Error::Invalid(format!("unknown time zone: {zone}")))?;
     let today = Utc::now().with_timezone(&parsed).date_naive();
@@ -211,7 +211,7 @@ async fn issue(db: &Db, cmd: IssueCmd) -> Result<Value> {
             val(issues::create(db, new, source(migration)).await?)
         }
         update @ IssueCmd::Update { .. } => issue_update(db, update).await,
-        IssueCmd::List(args) => crate::list::run(db, &args).await,
+        IssueCmd::List(args) => crate::list::run(db, args).await,
         IssueCmd::Get { key } => crate::list::get(db, &key).await,
         keyed @ (IssueCmd::Archive { .. }
         | IssueCmd::Delete { .. }
@@ -420,43 +420,9 @@ async fn focus_cmd(db: &Db, cmd: FocusCmd) -> Result<Value> {
         }
         FocusCmd::Stop => val(focus::stop(db, SRC).await?),
         FocusCmd::Log { key, range } => {
-            let issue = match key {
-                Some(key) => Some(issue_id(db, &key).await?),
-                None => None,
-            };
-            let (from, to) = focus_days(db, range.as_deref()).await?;
-            let sessions = focus::log(db, issue, from, to).await?;
-            let secs: i64 = sessions
-                .iter()
-                .map(|s| {
-                    (s.ended_at.unwrap_or_else(Utc::now) - s.started_at)
-                        .num_seconds()
-                        .max(0)
-                })
-                .sum();
-            Ok(json!({ "sessions": sessions, "total_minutes": secs / 60 }))
+            taskapp_core::review::focus_log(db, key.as_deref(), range.as_deref()).await
         }
     }
-}
-
-/// The local days a `--range` covers; `all` (or none) covers every session.
-async fn focus_days(
-    db: &Db,
-    range: Option<&str>,
-) -> Result<(Option<NaiveDate>, Option<NaiveDate>)> {
-    let back = match range {
-        None | Some("all") => return Ok((None, None)),
-        Some("day") => 0,
-        Some("week") => 6,
-        Some("month") => 29,
-        Some(other) => {
-            return Err(Error::Invalid(format!(
-                "range is day, week, month or all, not {other}"
-            )));
-        }
-    };
-    let today = metrics::today(db).await?;
-    Ok((Some(today - chrono::Duration::days(back)), Some(today)))
 }
 
 async fn scope(db: &Db, a: &ScopeArgs) -> Result<(ProgressScope, Measure)> {
@@ -1129,18 +1095,24 @@ async fn import(db: &Db, cmd: ImportCmd) -> Result<Value> {
 }
 
 async fn comment(db: &Db, cmd: CommentCmd) -> Result<Value> {
-    let CommentCmd::Add {
-        key,
-        body,
-        created_at,
-        migration,
-    } = cmd;
+    let (key, body, created_at, migration) = match cmd {
+        CommentCmd::List { key } => {
+            let id = issue_id(db, &key).await?;
+            return Ok(Value::Array(comments::list_with_authors(db, id).await?));
+        }
+        CommentCmd::Add {
+            key,
+            body,
+            created_at,
+            migration,
+        } => (key, body, created_at, migration),
+    };
     let id = issue_id(db, &key).await?;
     let at = created_at.as_deref().map(timestamp).transpose()?;
     val(comments::add_comment(db, id, &body, at, source(migration)).await?)
 }
 
-const APP_HELPER: &str = "/Applications/taskapp.app/Contents/MacOS/reminders-helper";
+const APP_HELPER: &str = "/Applications/Cairn.app/Contents/MacOS/reminders-helper";
 
 /// The app's own sync steps for Reminders and Google Calendar, once. The CLI cannot reach a running app,
 /// so it does the work itself; a step whose feature is switched off is skipped and says so.

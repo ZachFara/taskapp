@@ -69,7 +69,7 @@
       <TextInput label="Link URL" placeholder="Paste a URL or a taskapp:// link" bind:value={url} />
       <TextInput label="Link title" placeholder="Title (optional)" bind:value={title} />
       <Select label="Link kind" items={KINDS} bind:value={kind} />
-      <Button type="submit" variant="primary" disabled={!url.trim()}>Add</Button>
+      <Button type="submit" variant="primary" disabled={!url.trim()} title={url.trim() ? undefined : 'Enter a link first'}>Add</Button>
     </form>
   </Collapse>
 </section>
@@ -83,5 +83,5 @@
   .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   em { color: var(--muted); font-style: normal; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; min-width: 5.5rem; }
   .refused { padding: var(--s-2) var(--s-5); color: var(--signal); }
-  .add { display: grid; grid-template-columns: 2fr 1fr 8rem auto; gap: var(--s-4); padding: var(--s-4); align-items: start; }
+  .add { display: grid; grid-template-columns: 2fr 1fr 9rem auto; gap: var(--s-5); padding: var(--s-4); align-items: start; }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from '../../lib/plural';
   import { api } from '../../lib/api';
   import type { ImportPlan } from '../../lib/bindings';
   import { navigate } from '../../app/routes';
@@ -191,7 +192,7 @@
           <p class="note">Map one column to Title to continue.</p>
         {/if}
         <div class="actions">
-          <Button variant="primary" disabled={!canDryRun} onclick={dryRun}>Dry run</Button>
+          <Button variant="primary" disabled={!canDryRun} title={canDryRun ? undefined : missingName ? 'Name every custom property first' : 'Map a column to Title first'} onclick={dryRun}>Dry run</Button>
         </div>
       </div>
     {/if}
@@ -223,7 +224,7 @@
           <p class="note">Not imported: {plan.unmapped.join(', ')}</p>
         {/if}
         <div class="actions">
-          <Button variant="primary" disabled={count === 0} onclick={apply}>Import {count} issues</Button>
+          <Button variant="primary" disabled={count === 0} title={count === 0 ? 'Nothing to import' : undefined} onclick={apply}>Import {plural(count, 'issue')}</Button>
         </div>
       </div>
     {:else if plan && !planValid}
@@ -232,11 +233,11 @@
 
     {#if done && !undone}
       <div class="step done">
-        <h2>Imported {done.created} issues</h2>
+        <h2>Imported {plural(done.created, 'issue')}</h2>
         {#each done.warnings as w, i (i)}<p class="note">{w}</p>{/each}
         <div class="actions">
           <Button variant="quiet" onclick={undo}>Undo import</Button>
-          <Button variant="quiet" onclick={() => navigate('/my')}>View issues</Button>
+          <Button variant="quiet" onclick={() => navigate('/views')}>View issues</Button>
         </div>
       </div>
     {:else if undone}

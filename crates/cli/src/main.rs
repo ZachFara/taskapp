@@ -1,4 +1,4 @@
-//! Command-line adapter over `taskapp-core`. Every write uses `ChangeSource::Cli`.
+//! Command-line adapter over `taskapp-core`. Every write uses `ChangeSource::Cli`, credited to `--agent` if given.
 
 mod api;
 mod archive;
@@ -11,14 +11,13 @@ mod list;
 mod look;
 mod metrics;
 mod plan;
-mod references;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use serde_json::{Value, json};
-use taskapp_core::{Db, Error, Result, backup, history};
+use taskapp_core::{Db, Error, Result, backup, history, references};
 
 #[derive(Parser)]
 #[command(
@@ -33,6 +32,9 @@ struct Cli {
     /// Print JSON instead of a table.
     #[arg(long, global = true)]
     json: bool,
+    /// Your name as an AI ("Curia"), recorded with every change this command makes. Defaults to `$TASKAPP_AGENT`.
+    #[arg(long, global = true, value_name = "NAME")]
+    agent: Option<String>,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -47,7 +49,7 @@ enum Cmd {
     /// Create an issue from quick-add text, such as "Pay rent friday p1 +home #bills".
     Add {
         text: String,
-        /// IANA time zone for relative dates. Defaults to $TZ, then UTC.
+        /// IANA time zone for relative dates. Defaults to the workspace time zone.
         #[arg(long)]
         tz: Option<String>,
     },
@@ -108,9 +110,9 @@ enum Cmd {
         #[command(subcommand)]
         cmd: Option<FeaturesCmd>,
     },
-    /// Undo the newest step, whatever made it (UI, agent or CLI).
+    /// Undo the newest AI step (CLI or agent); the owner's steps in the app are left alone.
     Undo,
-    /// Redo the step most recently undone.
+    /// Redo the AI step most recently undone.
     Redo,
     #[command(subcommand)]
     Backup(BackupCmd),
@@ -162,7 +164,8 @@ enum ApiCmd {
     List,
     /// Show an operation's argument names and types.
     Describe { name: String },
-    /// Call an operation with a JSON object of named arguments.
+    /// Call an operation with a JSON object of named arguments. Deletes need "yes": true; backups go only to the
+    /// usual backup directory; marking Since you looked as seen is the owner's and refused.
     Call {
         name: String,
         #[arg(long, default_value = "{}")]
@@ -790,6 +793,8 @@ enum GroupCmd {
 
 #[derive(Subcommand)]
 enum CommentCmd {
+    /// An issue's comments, oldest first: who, local time and text.
+    List { key: String },
     Add {
         key: String,
         body: String,
@@ -844,7 +849,11 @@ enum PinCmd {
 async fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.json;
-    match Box::pin(run(cli)).await {
+    let agent = cli
+        .agent
+        .clone()
+        .or_else(|| std::env::var("TASKAPP_AGENT").ok());
+    match history::as_agent(agent, Box::pin(run(cli))).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             report(&err, json);
@@ -869,11 +878,11 @@ async fn run(cli: Cli) -> Result<()> {
             return Ok(());
         }
         Cmd::Api(ApiCmd::List) => {
-            print_value(&api::names(), cli.json);
+            print_value(&taskapp_core::api::names(), cli.json);
             return Ok(());
         }
         Cmd::Api(ApiCmd::Describe { name }) => {
-            print_value(&api::describe(name)?, cli.json);
+            print_value(&taskapp_core::api::describe(name)?, cli.json);
             return Ok(());
         }
         _ => {}
@@ -897,15 +906,8 @@ async fn run(cli: Cli) -> Result<()> {
     let (db, dir) = open(cli.db).await?;
     // Same folder the MCP server and the app list and prune.
     // One invocation is one undoable step, labelled with the command line minus the global flags.
-    let mut args = std::env::args().skip(1);
-    let mut words = Vec::new();
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "--db" => drop(args.next()),
-            "--json" => {}
-            _ => words.push(a),
-        }
-    }
+    let words = command_words();
+    let cmd_is_comment_list = matches!(cli.cmd, Cmd::Comment(CommentCmd::List { .. }));
     let list = matches!(cli.cmd, Cmd::Decision(decision::DecisionCmd::List { .. }));
     let search = matches!(cli.cmd, Cmd::Issue(IssueCmd::Search { .. })) && !cli.json;
     let label = match &cli.cmd {
@@ -920,8 +922,24 @@ async fn run(cli: Cli) -> Result<()> {
     }
     let value = recorded(&label, &db, &dir, cli.cmd).await?;
     let value = list::search_view(&db, value, search).await?;
+    let value = list::comment_table(&db, value, !cli.json && cmd_is_comment_list).await?;
     print_value(&view(value, list, cli.json), cli.json);
     Ok(())
+}
+
+/// The command line minus the global flags.
+fn command_words() -> Vec<String> {
+    let mut args = std::env::args().skip(1);
+    let mut words = Vec::new();
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--db" | "--agent" => drop(args.next()),
+            "--json" => {}
+            a if a.starts_with("--agent=") => {}
+            _ => words.push(a),
+        }
+    }
+    words
 }
 
 async fn open(path: Option<PathBuf>) -> Result<(Db, PathBuf)> {

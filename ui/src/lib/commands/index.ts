@@ -23,6 +23,7 @@
 // Every file under defs/ registers one command when imported.
 import.meta.glob('./defs/**/*.ts', { eager: true });
 export * from './registry';
+import { fail } from '../../components/undoState.svelte';
 import { createKeys } from './keys';
 import { inScope, keysOf, listCommands, rankOf, type Command, type Ctx } from './registry';
 
@@ -31,12 +32,16 @@ import { inScope, keysOf, listCommands, rankOf, type Command, type Ctx } from '.
 const OPEN_LAYER = '[role=dialog]:not([data-state=closed]), [role=menu]:not([data-state=closed]), .cx-surface:not([data-state=closed])';
 
 /** A key on a command that only has a page opens the command menu at that page. */
-const open = (c: Command, ctx: Ctx, count: number) =>
+const open = async (c: Command, ctx: Ctx, count: number) =>
   c.run ? c.run(ctx, count) : dispatchEvent(new CustomEvent('command:palette.open', { detail: { page: c.id } }));
 
 /** Binds every command's shortcut; call once at the app root with a getter for the live context. */
 export function attachKeys(ctx: () => Ctx) {
-  return createKeys(() =>
+  // A dialog or popover closes itself on Esc before this listener runs, so look at the layers before it can.
+  let layered = false;
+  const look = () => (layered = !!document.querySelector(OPEN_LAYER));
+  addEventListener('keydown', look, true);
+  const off = createKeys(() =>
     listCommands(ctx(), { all: true }).flatMap((c: Command) =>
       keysOf(c).map((seq) => ({
         seq,
@@ -52,10 +57,14 @@ export function attachKeys(ctx: () => Ctx) {
         },
         run: (count: number) => {
           // An open dialog, menu, select or popover owns the plain keys; only `global` combos such as mod+k reach through.
-          if (!c.global && document.querySelector(OPEN_LAYER)) return;
-          void open(c, ctx(), count);
+          if (!c.global && (layered || document.querySelector(OPEN_LAYER))) return;
+          open(c, ctx(), count).catch(fail);
         },
       })),
     ),
   );
+  return () => {
+    off();
+    removeEventListener('keydown', look, true);
+  };
 }

@@ -134,7 +134,7 @@
   });
 </script>
 
-{#snippet crumb()}<span class="crumb">{project?.slug}</span>{#if stuck}<span class="tag"><Pill color="red">Stuck</Pill></span>{/if}{/snippet}
+{#snippet crumb()}{#if stuck}<span class="tag"><Pill color="red">Stuck</Pill></span>{/if}{/snippet}
 
 {#if project === undefined}
   <div class="load" aria-busy="true"><Skeleton /><Skeleton /><Skeleton /></div>
@@ -145,7 +145,7 @@
 {:else}
   <div class="page">
     <PageHeader title={crumb} icon={project.icon ?? 'icon:project'} color={project.color}>
-      {#snippet iconEdit()}<IconColorPicker label={`Icon and colour of ${project!.name}`} value={{ icon: project!.icon, color: project!.color }} onchange={changeLook} bind:open={iconOpen} />{/snippet}
+      {#snippet iconEdit()}<IconColorPicker label={`Icon and colour of ${project!.name}`} value={{ icon: project!.icon ?? 'icon:project', color: project!.color }} onchange={changeLook} bind:open={iconOpen} />{/snippet}
       {#snippet actions()}
         {#if docHref}
           <Button icon="link" tooltip={{ label: 'Open the project doc' }} onclick={() => openExternal(docHref)}><span data-testid="open-obsidian">Open doc</span></Button>
@@ -176,7 +176,7 @@
       </div>
       <div class="issues"><ProjectIssues projectId={project.id} {layout} {def} onsort={sortHeading} /></div>
     </div>
-    {#if insights}<InsightsPanel kind="project" id={project.id} title={project.name} onclose={() => (insights = false)} />{/if}
+    {#if insights}{#key project.id}<InsightsPanel kind="project" id={project.id} title={project.name} onclose={() => (insights = false)} />{/key}{/if}
     </div>
   </div>
 
@@ -199,7 +199,6 @@
   .ms { padding: var(--s-7); }
   .toolbar { display: flex; align-items: center; gap: var(--s-7); flex-wrap: wrap; padding: 0 var(--s-7); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
   .tag { margin-left: var(--s-4); }
-  .crumb { font-size: var(--fs-lg); font-weight: 600; color: var(--muted); }
   .issues { height: 70vh; }
   .load { display: grid; gap: var(--s-5); padding: var(--s-8) var(--s-7); }
 </style>

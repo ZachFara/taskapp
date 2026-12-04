@@ -1,6 +1,8 @@
 // Browser-style tabs in the one window: each tab is a route, one page is mounted at a time (the active tab's).
 // Per device, kept in this browser like the other pane choices. Functions that change the shown page return the route
 // to go to; the caller navigates, so this module stays free of the router.
+import { firstPageOn, routeOn } from './features.svelte';
+
 const KEY = 'cairn.tabs';
 type Tabs = { routes: string[]; active: number };
 
@@ -64,8 +66,33 @@ export function closeTab(i = tabs.active) {
   return i === was ? tabs.routes[tabs.active] : null;
 }
 
+const LAUNCH = 'cairn.launchPage';
+const isPage = (r: unknown): r is string => typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') && r !== '/';
+
+/** The page the window opens on (Settings, General): Today unless another was chosen on this device; a page switched off gives way to the first one on. */
+export function launchRoute() {
+  try {
+    const r = localStorage.getItem(LAUNCH);
+    if (isPage(r) && routeOn(r)) return r;
+  } catch {
+    /* unreadable: Today */
+  }
+  return firstPageOn();
+}
+
+export function setLaunchRoute(route: string) {
+  try {
+    localStorage.setItem(LAUNCH, route);
+  } catch {
+    /* private window: the choice is not remembered */
+  }
+}
+
+/** '/' has no page of its own: it stands for the launch page. */
+export const home = (route: string) => (route === '/' ? launchRoute() : route);
+
 /** With several tabs the app reopens on the one last shown; with one it opens where the window does, as before tabs. */
-export const startRoute = (current: string) => (tabs.routes.length > 1 ? tabs.routes[tabs.active] : current);
+export const startRoute = (current: string) => home(tabs.routes.length > 1 ? tabs.routes[tabs.active] : current);
 
 /**
  * ⌘-click (ctrl-click) on an app link, or a middle click on a link or an issue row, opens it in a background tab.

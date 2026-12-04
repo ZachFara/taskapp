@@ -41,20 +41,30 @@ Add `--json` for machine-readable output.
 
 ## MCP quick start
 
-`taskapp-mcp` is a stdio MCP server over the same database. Point an MCP client at it:
+`taskapp-mcp` is a stdio MCP server over the same database. `scripts/install-mcp.sh` builds it and installs it
+next to the CLI as `~/.local/bin/taskapp-mcp` (an older copy is archived, never overwritten), then prints the line
+that registers it with Claude Code:
+
+```sh
+claude mcp add --scope user cairn -- ~/.local/bin/taskapp-mcp
+```
+
+Without `--db` it uses the app's database. For any other MCP client, or a test database:
 
 ```json
 {
   "mcpServers": {
     "cairn": {
-      "command": "/path/to/target/debug/taskapp-mcp",
+      "command": "/path/to/taskapp-mcp",
       "args": ["--db", "/path/to/cairn.db"]
     }
   }
 }
 ```
 
-Tools include `workspace_status`, `workspace_setup`, `search_issues`, `create_issue`, `update_issue`, `bulk_update`, `get_history`, `undo` and `redo`.
+Tools take names or ids. Start with `guide`; `list_issues`, `similar_issues`, `get_issue`, `create_issue`,
+`update_issue` and `attach_image` cover most work, and `api_list`, `api_describe` and `api_call` reach every other app
+operation (the same table as `taskapp api`).
 
 ## Data location
 

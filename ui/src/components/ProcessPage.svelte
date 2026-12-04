@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { publishRows, selection } from '../lib/selection.svelte';
+  import { dateCommit } from '../lib/dateCommit';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { Comment, InboxChoice, Issue, IssuePatch, Project, Status } from '../lib/bindings';
@@ -15,7 +17,7 @@
   import Icon from '../ui/Icon.svelte';
   import Kbd from '../ui/Kbd.svelte';
 
-  type Mode = 'delegate' | 'defer' | 'schedule' | 'next' | 'backlog' | 'project' | 'comment' | null;
+  type Mode = 'delegate' | 'defer' | 'schedule' | 'backlog' | 'project' | 'comment' | null;
   // The Inbox as it was when the page opened, oldest first. A processed issue stays in the list (as `gone`) so
   // "12 of 74" keeps its meaning and Back and Skip walk the same order.
   let order = $state<Issue[]>([]);
@@ -32,6 +34,10 @@
   let time = $state('');
   let projectId = $state('');
   let asNext = $state(false);
+  // The Inbox view leaves For AI items to AI, so Process Inbox does too until the owner asks for them.
+  let showAi = $state(false);
+  let aiLeft = $state(0);
+  let labelIds = $state(new Set<number>());
   // Projects that already have an open next action; a Next pick there leaves the flag off by default.
   let withNext = $state(new Set<number>());
   let projects = $state<Project[]>([]);
@@ -40,6 +46,9 @@
   let title = $state('');
 
   const current = $derived(order[at] as Issue | undefined);
+  // The one issue on the card is the row the keys act on.
+  publishRows(() => (current ? [current.id] : []));
+  $effect(() => selection.focus(current?.id ?? null));
   const left = $derived(order.length - gone.size);
   const iso = (days: number) => {
     const d = new Date();
@@ -73,7 +82,7 @@
     { id: 'delegate', name: 'Delegate', icon: 'user', kbd: 'y', hint: 'Someone else should do it; note who you are waiting on.', status: 'Delegated', mode: 'delegate', go: () => open('delegate') },
     { id: 'defer', name: 'Defer', icon: 'clock', kbd: 'z', hint: 'Hide it until a date, then it comes back to the Inbox.', mode: 'defer', go: () => open('defer') },
     { id: 'schedule', name: 'Schedule', icon: 'calendar', kbd: 'v', hint: 'It belongs on a specific day.', mode: 'schedule', go: () => open('schedule') },
-    { id: 'next', name: 'Next', icon: 'arrow-right', kbd: 'n', status: 'Next', mode: 'next', go: () => open('next') },
+    { id: 'next', name: 'Next', icon: 'arrow-right', kbd: 'n', status: 'Next', go: () => void toNext() },
     { id: 'backlog', name: 'Backlog', icon: 'archive', kbd: 'i', status: 'Backlog', mode: 'backlog', go: () => open('backlog') },
     { id: 'someday', name: 'Someday', icon: 'star', kbd: 'b', status: 'Someday', go: () => void run('Someday') },
     { id: 'consideration', name: 'Consideration', icon: 'lightbulb', kbd: 'shift+x', status: 'Consideration', go: () => void setStatus('Consideration') },
@@ -86,7 +95,9 @@
 
   async function load(keep: number | null = null) {
     try {
-      order = await api.inbox.list();
+      const all = await api.inbox.list();
+      order = showAi ? all : all.filter((i) => !i.label_ids.some((l) => labelIds.has(l)));
+      aiLeft = all.length - order.length;
       gone = new Set();
       const i = keep === null ? -1 : order.findIndex((x) => x.id === keep);
       at = Math.max(i, 0);
@@ -98,6 +109,7 @@
   }
   $effect(() => {
     title = current?.title ?? '';
+    projectId = current?.project_id ? String(current.project_id) : '';
     mode = null;
     editingDescription = false;
     const id = current?.id;
@@ -121,10 +133,10 @@
       error = (e as { message?: string }).message ?? String(e);
     }
   }
+  const toNext = () => run({ Next: { project: projectId ? Number(projectId) : null, as_next_action: asNext && !!projectId } });
   const open = (m: Exclude<Mode, null>) => {
     if (!current) return;
     mode = mode === m ? null : m;
-    if (m === 'project') projectId = current.project_id ? String(current.project_id) : '';
     if ((m === 'defer' || m === 'schedule') && !until) until = iso(1);
   };
   async function stay(f: () => Promise<unknown>) {
@@ -144,7 +156,6 @@
     else if (mode === 'backlog') void run({ Backlog: { project: projectId ? Number(projectId) : null } });
     else if (mode === 'project') void stay(async () => { order[at] = await api.issues.update(current!.id, { project_id: projectId ? Number(projectId) : null }); });
     else if (mode === 'comment') void stay(async () => { remarks = [...remarks, await api.comments.addComment(current!.id, remark.trim())]; remark = ''; });
-    else if (mode === 'next') void run({ Next: { project: projectId ? Number(projectId) : null, as_next_action: asNext && !!projectId } });
   };
 
   $effect(() => {
@@ -172,7 +183,7 @@
       'process.delegate': () => open('delegate'),
       'process.defer': () => open('defer'),
       'process.schedule': () => open('schedule'),
-      'process.next': () => open('next'),
+      'process.next': () => void toNext(),
       'process.backlog': () => open('backlog'),
       'process.project': () => open('project'),
       'process.comment': () => open('comment'),
@@ -190,8 +201,8 @@
   });
 
   onMount(() => {
-    void load();
     api.projects.list().then((p) => (projects = p.filter((x) => !x.archived_at)), () => {});
+    api.labels.list().then((l) => { labelIds = new Set(l.filter((x) => x.name.toLowerCase() === 'for ai').map((x) => x.id)); void load(); }, () => void load());
     api.statuses.list().then((l) => (statuses = l), () => {});
     api.next.list().then((l) => (withNext = new Set(l.filter((n) => n.issue).map((n) => n.project.id))), () => {});
   });
@@ -227,32 +238,31 @@
       <TextInput label="Title" bind:value={title} onchange={saveTitle} />
       <Description issue={current} {save} bind:editing={editingDescription} />
 
+      <div class="ask">
+        <Select label="Project" placeholder="No project" bind:value={projectId} items={[{ value: '', label: 'No project' }, ...projects.map((p) => ({ value: String(p.id), label: p.name }))]} />
+        <label class="also"><Checkbox label="Also make it the project's next action" disabled={!projectId} bind:checked={asNext} /><span>Also make it the project's next action</span></label>
+      </div>
+
       {#if mode}
         <form class="ask" onsubmit={confirm} onkeydown={(e) => e.key === 'Escape' && (mode = null)}>
           {#if mode === 'delegate'}
             <TextInput label="Waiting on" placeholder="Waiting on whom?" bind:value={note} />
-            <Button type="submit" variant="primary" disabled={!note.trim()}>Delegate</Button>
+            <Button type="submit" variant="primary" disabled={!note.trim()} title={note.trim() ? undefined : 'Say who it is delegated to first'}>Delegate</Button>
           {:else if mode === 'defer'}
-            <TextInput label="Hide until" type="date" bind:value={until} />
+            <span style="display: contents" use:dateCommit={(v) => (until = v)}><TextInput label="Hide until" type="date" value={until} /></span>
             <Button onclick={() => (until = iso(1))}>Tomorrow</Button>
             <Button onclick={() => (until = iso(7))}>Next week</Button>
             <Button onclick={() => (until = iso(30))}>Next month</Button>
-            <Button type="submit" variant="primary" disabled={!until}>Defer</Button>
+            <Button type="submit" variant="primary" disabled={!until} title={until ? undefined : 'Pick a date first'}>Defer</Button>
           {:else if mode === 'schedule'}
-            <TextInput label="Due on" type="date" bind:value={until} />
+            <span style="display: contents" use:dateCommit={(v) => (until = v)}><TextInput label="Due on" type="date" value={until} /></span>
             <TextInput label="At (optional)" type="time" bind:value={time} />
-            <Button type="submit" variant="primary" disabled={!until}>Schedule</Button>
+            <Button type="submit" variant="primary" disabled={!until} title={until ? undefined : 'Pick a date first'}>Schedule</Button>
           {:else if mode === 'comment'}
             <TextArea label="Comment" rows={3} bind:value={remark} />
-            <Button type="submit" variant="primary" disabled={!remark.trim()}>Add comment</Button>
+            <Button type="submit" variant="primary" disabled={!remark.trim()} title={remark.trim() ? undefined : 'Write a comment first'}>Add comment</Button>
           {:else}
-            <Select label="Project" placeholder="No project" bind:value={projectId} items={[{ value: '', label: 'No project' }, ...projects.map((p) => ({ value: String(p.id), label: p.name }))]} />
-            {#if mode === 'next'}
-              <label class="also"><Checkbox label="Also make it the project's next action" disabled={!projectId} bind:checked={asNext} /><span>Also make it the project's next action</span></label>
-              <Button type="submit" variant="primary">Move to Next</Button>
-            {:else}
-              <Button type="submit" variant="primary">{mode === 'backlog' ? 'Move to Backlog' : 'Set project'}</Button>
-            {/if}
+            <Button type="submit" variant="primary">{mode === 'backlog' ? 'Move to Backlog' : 'Set project'}</Button>
           {/if}
           <Button onclick={() => (mode = null)}>Cancel</Button>
         </form>
@@ -265,7 +275,7 @@
       {/if}
 
       <div class="nav">
-        <Button icon="chevron-left" kbd="shift+arrowleft" disabled={ahead(at, -1) === null} onclick={back}>Back</Button>
+        <Button icon="chevron-left" kbd="shift+arrowleft" disabled={ahead(at, -1) === null} title={ahead(at, -1) === null ? 'This is the first issue' : undefined} onclick={back}>Back</Button>
         <Button icon="chevron-right" kbd="shift+arrowright" onclick={skip}>Skip</Button>
       </div>
       </div>
@@ -278,6 +288,9 @@
     <EmptyState title="End of the list" hint={`${left} ${left === 1 ? 'issue was' : 'issues were'} skipped.`}>
       {#snippet action()}<Button variant="primary" onclick={() => load()}>Go through them again</Button>{/snippet}
     </EmptyState>
+  {/if}
+  {#if loaded && aiLeft > 0 && !current}
+    <p class="ai">{aiLeft} For AI {aiLeft === 1 ? 'item is' : 'items are'} in the Inbox. <Button onclick={() => { showAi = true; void load(); }}>Show them.</Button></p>
   {/if}
 </div>
 
@@ -302,5 +315,6 @@
   .remarks { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); color: var(--muted); font-size: var(--fs-sm); }
   .remarks li { white-space: pre-wrap; padding-left: var(--s-4); border-left: 2px solid var(--border); }
   .nav { justify-content: space-between; border-top: 1px solid var(--border); padding-top: var(--s-5); }
+  .ai { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
   .error { color: var(--warning); margin: 0; }
 </style>

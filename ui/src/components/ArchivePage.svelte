@@ -6,7 +6,8 @@
   import { archivedDef } from '../lib/deleteIssues.svelte';
   import { selection } from '../lib/selection.svelte';
   import CommandButton from './CommandButton.svelte';
-  import { dateOf, humanDate } from './detail/format';
+  import { dateTime, when } from './detail/format';
+  import { workspaceZone } from './views/dates';
   import Checkbox from '../ui/Checkbox.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import PageHeader from '../ui/PageHeader.svelte';
@@ -15,6 +16,8 @@
 
   let rows = $state<Issue[] | null>(null);
   let q = $state('');
+  let tz = $state(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  void workspaceZone().then((z) => (tz = z));
   const load = async () => (rows = (await api.views.query(archivedDef)) as Issue[]);
   const refresh = () => void load();
   onMount(() => {
@@ -29,7 +32,13 @@
   const shown = $derived(
     (rows ?? []).filter((i) => `${i.key} ${i.title}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (b.archived_at ?? '').localeCompare(a.archived_at ?? '')),
   );
+  $effect(() => selection.setColumns([shown.map((i) => i.id)]));
   const all = $derived(shown.length > 0 && shown.every((i) => selection.selected.includes(i.id)));
+  // A search that hides a selected row drops it, so Delete never reaches rows the user cannot see.
+  $effect(() => {
+    const visible = new Set(shown.map((i) => i.id));
+    if (selection.selected.some((id) => !visible.has(id))) selection.selectAll(selection.selected.filter((id) => visible.has(id)));
+  });
   const open = (e: MouseEvent, key: string) => (e.preventDefault(), navigate(`/issue/${key}`));
 </script>
 
@@ -58,7 +67,7 @@
           <Checkbox label={`Select ${i.key}`} checked={selection.selected.includes(i.id)} onchange={() => selection.toggle(i.id)} />
           <a class="key" href={`/issue/${i.key}`} onclick={(e) => open(e, i.key)}>{i.key}</a>
           <span class="title">{i.title}</span>
-          <span class="when">{i.archived_at ? humanDate(dateOf(i.archived_at)) : ''}</span>
+          {#if i.archived_at}<time class="when" datetime={i.archived_at} title={dateTime(i.archived_at, tz, { seconds: true })}>{when(i.archived_at, tz)}</time>{:else}<span class="when"></span>{/if}
         </li>
       {:else}
         <li class="none">No archived issue matches.</li>

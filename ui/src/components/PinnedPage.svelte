@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { publishRows, selection } from '../lib/selection.svelte';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import { openExternal } from '../lib/openExternal';
@@ -35,6 +36,8 @@
 
   let pins = $state<ResolvedPin[]>([]);
   let loaded = $state(false);
+  // Pinned issues by pin, resolved from the key the pin holds, so the row keys can act on them.
+  let issueIds = $state(new Map<number, number>());
   let dragging = $state<number | null>(null);
 
   const groups = $derived(
@@ -45,6 +48,9 @@
 
   async function load() {
     pins = await api.pins.listResolved();
+    issueIds = new Map(
+      (await Promise.all(pins.filter((p) => p.pin.kind === 'Issue').map((p) => api.issues.getByKey(p.pin.target).then((i) => [p.pin.id, i.id] as const, () => null)))).filter((x) => x !== null),
+    );
     loaded = true;
   }
 
@@ -65,6 +71,8 @@
     await load();
   }
 
+  publishRows(() => groups.flatMap((g) => g.items.flatMap((p) => issueIds.get(p.pin.id) ?? [])));
+
   // Only http(s) URLs become links; a pinned Url with any other scheme is shown as plain text.
   const linkFor = (p: ResolvedPin) => (p.pin.kind !== 'Url' || /^https?:\/\//i.test(p.route) ? p.route : null);
 
@@ -75,20 +83,7 @@
     else navigate(p.route);
   }
 
-  // The root opens the first pinned view, else the first saved view; /pinned itself stays put.
-  async function home() {
-    if (location.pathname !== '/') return;
-    const first = (await api.views.list())[0];
-    const to = pins.find((p) => p.pin.kind === 'View')?.route ?? (first ? `/view/${first.id}` : null);
-    if (!to) return;
-    history.replaceState(null, '', to);
-    dispatchEvent(new PopStateEvent('popstate'));
-  }
-
-  onMount(async () => {
-    await load();
-    await home();
-  });
+  onMount(load);
 </script>
 
 <PageHeader title="Pinned" icon="icon:pin" />
@@ -113,7 +108,7 @@
               ondragover={(e) => e.preventDefault()}
               ondrop={(e) => drop(p.pin.id, e)}
             >
-              <ListRow onpick={() => (p.pin.kind === 'Url' ? linkFor(p) && void openExternal(p.route) : navigate(p.route))}>
+              <ListRow focused={issueIds.has(p.pin.id) && selection.focused === issueIds.get(p.pin.id)} selected={issueIds.has(p.pin.id) && selection.selected.includes(issueIds.get(p.pin.id)!)} onpick={() => (p.pin.kind === 'Url' ? linkFor(p) && void openExternal(p.route) : navigate(p.route))}>
                 <Icon name={glyph[p.pin.kind]} />
                 <span class="label">{p.label}</span>
                 {#if p.archived}<span class="tag">Archived</span>{/if}

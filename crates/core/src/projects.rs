@@ -565,21 +565,20 @@ pub async fn delete_milestone(db: &Db, id: MilestoneId, src: ChangeSource) -> Re
     Ok(())
 }
 
-/// `(completed, total)` issue counts, for project pages. Archived issues are not counted.
+/// `(completed, total)` issue counts, for project pages. Archived and canceled issues (Duplicate is a canceled status) are left out of both, as in Insights.
 ///
 /// # Errors
 ///
 /// Fails on a database error or invalid arguments.
 pub async fn progress(db: &Db, id: ProjectId) -> Result<(u32, u32)> {
-    let row = sqlx::query!(
-        r#"SELECT count(*) AS "total!: i64",
-                  coalesce(sum(s.category = 'completed'), 0) AS "completed!: i64"
-           FROM issues i JOIN statuses s ON s.id = i.status_id
-           WHERE i.project_id = ? AND i.archived_at IS NULL"#,
-        id.0
+    let (total, completed): (i64, i64) = sqlx::query_as(
+        "SELECT count(*), coalesce(sum(s.category = 'completed'), 0)
+         FROM issues i JOIN statuses s ON s.id = i.status_id
+         WHERE i.project_id = ? AND i.archived_at IS NULL AND s.category <> 'canceled'",
     )
+    .bind(id.0)
     .fetch_one(&db.pool)
     .await?;
     let to_u32 = |n: i64| u32::try_from(n).map_err(|e| Error::Invalid(e.to_string()));
-    Ok((to_u32(row.completed)?, to_u32(row.total)?))
+    Ok((to_u32(completed)?, to_u32(total)?))
 }

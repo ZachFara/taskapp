@@ -9,6 +9,7 @@ import { stale } from './api.mock.stale';
 import { nextActions } from './api.mock.next';
 import { deepHours } from './api.mock.focus';
 import { waitingList } from './api.mock.waiting';
+import { sinceApi } from './api.mock.since';
 import { stepLabel } from './api.mock.stepLabel';
 import { canonical, nextDue, parseRule, resetChecklist, ruleText } from './recur';
 import { byStatusOrder, flowDefaults } from './statusOrder';
@@ -22,7 +23,7 @@ import { scrubDef, seedViewTemplates, withDisplay } from './api.mock.views';
 import type {
   AppliedTemplate, Bar, Change, Measure, ProgressScope, Comment, Cycle, Decision, Goal, Event, EventInput, FieldRef, Filter, Issue, IssueTemplate, Label, LabelGroup, Layout, Link, Milestone,
   NewIssue, Pin, Placement, Project, ProjectRow, ProjectStatus, ProjectStatusCategory, PropertyAppliesTo, PropertyDef, Relation, Reschedule, SavedView, Status, FixedField, TemplateFields,
-  Due, FocusSession, TemplateInput, Value, ViewDef, ViewEntity, ViewFolder, ViewTemplate, WorkBlock,
+  Due, FocusSession, SinceStep, SyncStatus, TemplateInput, Value, ViewDef, ViewEntity, ViewFolder, ViewTemplate, WorkBlock,
 } from './bindings';
 
 export type MockSeed = {
@@ -36,6 +37,8 @@ export type MockSeed = {
   cycles?: Cycle[];
   decisions?: Decision[];
   goals?: Goal[];
+  /** What the sync status reads; all off when absent. */
+  sync?: SyncStatus;
   views?: SavedView[];
   pins?: Pin[];
   milestones?: Milestone[];
@@ -46,6 +49,8 @@ export type MockSeed = {
   workspace?: Workspace;
   /** Changes that predate the mock, for progress charts (the real seed writes the same rows). */
   history?: Change[];
+  /** Steps by AI for the Since you looked page. */
+  since?: SinceStep[];
 };
 
 export type Workspace = { setup_done: boolean; name: string | null; key: string; timezone: string };
@@ -141,6 +146,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
   // One step per command that changed anything, like the backend; undo and redo cover every entity.
   type Step = { label: string; before: Issue[]; after: Issue[]; rows: Change[]; beforeRest: string; afterRest: string };
   const undoSteps: Step[] = [];
+  const since = sinceApi(() => s.issues, s.since ?? [], fail);
   const redoSteps: Step[] = [];
   const collections = () => [s.statuses, s.projects, projectStatuses, s.propertyDefs, labelGroups, labels, cycles, events, decisions, goals, links, templates, relations, relationKinds, comments, views, milestones, pins, viewTemplates, folders, placed, importLog, nextFlags, focusSessions, blocks] as unknown[][];
   const others = () => JSON.stringify(collections());
@@ -195,7 +201,8 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     const src = undo ? 'Undo' : 'Redo';
     for (const r of undo ? [...st.rows].reverse() : st.rows) {
       const id = Number(r.entity_id);
-      if (r.field === 'title' && r.old_value === null) continue;
+      // Relation edits come back through their row snapshots, which log as rows, not on the issue (core: undo::apply).
+      if ((r.field === 'title' && r.old_value === null) || r.field === 'relation') continue;
       if (r.field === 'key') rec(id, 'archived_at', undo ? null : now(), undo ? now() : null, src);
       else if (r.field.startsWith('properties.')) rec(id, 'properties', getIssue(id).properties, getIssue(id).properties, src);
       else rec(id, r.field, undo ? r.new_value : r.old_value, undo ? r.old_value : r.new_value, src);
@@ -221,14 +228,27 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
   const now = () => new Date((tick = Math.max(Date.now(), tick + 1))).toISOString();
   // Issue history only, in the order the backend records it; other entities' history is not shown by any screen.
   const rec = (issue: number, field: string, old: Value, value: Value, source: Change['source'] = 'Ui') =>
-    void changes.push({ id: next(changes), at: now(), source, entity: 'issue', entity_id: String(issue), field, old_value: old, new_value: value });
+    void changes.push({ id: next(changes), at: now(), source, entity: 'issue', entity_id: String(issue), field, old_value: old, new_value: value, agent: null });
+  // core: views::made_by. Who made an issue's first or latest change: You, AI or Imported; `named` gives the AI's name.
+  const madeBy = (i: Issue, last: boolean, named = false): string | null => {
+    const own = changes.filter((c) => (c.entity === 'issue' || c.entity === 'row:issues') && c.entity_id === String(i.id));
+    const c = last ? own.at(-1) : own[0];
+    if (!c) return null;
+    return c.source === 'Agent' || c.source === 'Cli' ? (named && c.agent) || 'AI' : c.source === 'RemindersImport' || c.source === 'Migration' ? 'Imported' : 'You';
+  };
   const checkPin = (kind: Pin['kind'], target: string) => {
     const lower = target.toLowerCase();
     const valid = kind === 'Url' ? /^(https?|obsidian):\/\//.test(lower) : kind === 'Note' ? lower.startsWith('obsidian://') : target.trim() !== '';
     if (!valid) fail('Invalid', `pin target ${JSON.stringify(target)} for ${kind.toLowerCase()}`);
   };
   const next = (rows: { id: number }[]) => Math.max(0, ...rows.map((r) => r.id)) + 1;
-  // The real seed adds these through the core, which records them.
+  // The real seed creates each issue through the core, which records these steps, then adds the relations.
+  // Only for the shared fixtures: a test's own seed brings the history it means to test.
+  const at = now();
+  if (seed === fixtures) changes.unshift(...s.issues.flatMap((i) =>
+    ([['title', i.title], ['project_id', i.project_id], ['milestone_id', i.milestone_id], ['cycle_id', i.cycle_id], ...i.label_ids.map((l) => ['label', l]), ['key', i.key]] as [string, Value][])
+      .filter(([, v]) => v !== null)
+      .map(([field, value], n): Change => ({ id: -(i.id * 100 - n), at, source: 'Ui', entity: 'issue', entity_id: String(i.id), field, old_value: null, new_value: value, agent: null }))));
   for (const r of relations) rec(r.from, 'relation', null, r);
   const find = <T extends { id: number }>(rows: T[], id: number, what: string) =>
     rows.find((r) => r.id === id) ?? fail('NotFound', `${what} ${id}`);
@@ -238,7 +258,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
 
   const projectStatusOf = (p: Project) => projectStatuses.find((x) => x.id === p.status_id);
   const progressOf = (id: number): [number, number] => {
-    const rows = s.issues.filter((i) => i.project_id === id && !i.archived_at);
+    const rows = s.issues.filter((i) => i.project_id === id && !i.archived_at && category(i) !== 'Canceled');
     return [rows.filter((i) => category(i) === 'Completed').length, rows.length];
   };
   // What a project view can filter and sort by (core: views::project_col).
@@ -276,6 +296,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
       RelationCount: relations.filter((r) => r.from === i.id || r.to === i.id).length,
       RelationKind: relations.filter((r) => r.from === i.id || r.to === i.id).map((r) => r.kind),
       CommentCount: comments.filter((c) => c.issue_id === i.id).length,
+      CreatedBy: madeBy(i, false), ChangedBy: madeBy(i, true),
     };
     return by[f.Fixed as keyof typeof by];
   }
@@ -480,7 +501,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     ...((settings.get('issue_fields') as { field: string; on: boolean }[] | undefined) ?? []).filter((f) => !f.on).map((f) => f.field),
     ...(['none', 'time'].includes(String(settings.get('estimation'))) ? ['points'] : []),
   ];
-  const parse = (input: string) => parseQuickadd(input, today(), tz, fieldsOff());
+  const parse = (input: string) => parseQuickadd(input, today(), tz, fieldsOff(), labels.map((l) => l.name));
   // Ports of schedule.rs: a bar is start..due, or one end derived from the estimate (1 day = 480 minutes, at least 1).
   const barFor = (i: Issue): Bar | null => {
     const due = dueDay(i);
@@ -655,11 +676,14 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         return api.issues.update(id, { due: dueMoved(i, nextDue(rule!, dueDay(i) ?? today, today)) });
       },
       get: async (id) => getIssue(id),
-      // The prefix is display-only: the number alone identifies the issue.
+      // Port of issues::get_by_key: case-insensitive, digits with no sign or leading zero, and the prefix must be the current one.
       getByKey: async (key) => {
-        // Same forms as the backend: a case-insensitive prefix, digits with no sign and no leading zero.
-        const m = /^([A-Z]{2,5})-([1-9]\d*)$/.exec(key.trim().toUpperCase());
-        return s.issues.find((i) => i.id === Number(m?.[2])) ?? fail('NotFound', `issue ${key}`);
+        const up = key.trim().toUpperCase();
+        const m = /^([A-Z]{2,5})-([1-9]\d*)$/.exec(up);
+        if (!m) return fail('NotFound', `issue ${key}`);
+        const ours = settings.get('issue_prefix');
+        if (m[1] !== ours) return fail('NotFound', `issue ${up}: issue keys here start with ${ours}-, such as ${ours}-${m[2]}`);
+        return s.issues.find((i) => i.id === Number(m[2])) ?? fail('NotFound', `issue ${key}`);
       },
       archive: async (id) => {
         const i = getIssue(id);
@@ -738,7 +762,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
       parseQuickadd: async (input) => parse(input),
       createFromQuickadd: async (input) => {
         const m = /^\s*\/([^\s/]+)(?=\s|$)\s*([\s\S]*)$/.exec(input);
-        // Unknown project or label: its token goes back into the title, nothing is created.
+        // Unknown project: its token goes back into the title, nothing is created.
         const p = parse(m ? m[2] : input);
         const project = p.project_slug === null ? undefined : s.projects.find((x) => x.slug === p.project_slug);
         const ids: number[] = [];
@@ -747,7 +771,6 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         for (const name of p.label_names) {
           const l = labels.find((x) => x.name.toLowerCase() === name.toLowerCase());
           if (l) ids.push(l.id);
-          else title += ` #${name}`;
         }
         const overrides: NewIssue = {
           title, priority: p.priority, project_id: project?.id, label_ids: ids.length ? ids : undefined,
@@ -1164,6 +1187,8 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         const at = now();
         const c = { id: next(comments), issue_id: getIssue(issue).id, body, created_at: at, updated_at: at };
         comments.push(c);
+        // Like the core: who wrote a comment is in its own history.
+        changes.push({ id: next(changes), at, source: 'Ui', entity: 'comment', entity_id: String(c.id), field: 'body', old_value: null, new_value: body, agent: null });
         return c;
       },
       update: async (id, body) => Object.assign(find(comments, id, 'comment'), { body, updated_at: now() }),
@@ -1214,6 +1239,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
             issue_id: i.id, sub_total: kids.length, sub_done: kids.filter((c) => category(c) === 'Completed').length,
             relations: relations.filter((r) => r.from === i.id || r.to === i.id).length,
             comments: comments.filter((c) => c.issue_id === i.id).length,
+            created_by: madeBy(i, false, true), changed_by: madeBy(i, true, true),
           };
         }),
       save: (id, name, d, icon, color) => saveView(id, name, d, icon, color, 'issue'),
@@ -1290,7 +1316,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         const started = [...cycles].sort((a, b) => a.number - b.number).filter((c) => c.start_date <= now);
         const spans = cycles.length
           ? started.slice(Math.max(0, started.length - periods)).map((c) => ({ start: c.start_date, end: c.end_date, label: c.name ?? `Cycle ${c.number}` }))
-          : insights.weekSpans(now, periods);
+          : insights.weekSpans(now, periods, settings.get('week_start') === 'monday', tls);
         return insights.velocity(tls, spans);
       },
     },
@@ -1431,6 +1457,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         const resolved = [...pins].sort((a, b) => a.position - b.position || a.id - b.id).flatMap((pin) => {
           const t = pin.target;
           let hit: [string, boolean, string] | null = null;
+          let look: { icon?: string | null; color?: string | null } = {};
           if (pin.kind === 'Issue') {
             const n = Number(/-(\d+)$/.exec(t)?.[1]);
             const i = s.issues.find((x) => x.id === n);
@@ -1438,17 +1465,20 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
           } else if (pin.kind === 'Project') {
             const p = s.projects.find((x) => x.slug === t);
             hit = p ? [p.name, p.archived_at !== null, `/project/${t}`] : null;
+            look = p ?? look;
           } else if (pin.kind === 'View') {
             const v = views.find((x) => String(x.id) === t);
             hit = v ? [v.name, false, `/view/${v.id}`] : null;
+            look = v ?? look;
           } else if (pin.kind === 'Cycle') {
             const c = cycles.find((x) => String(x.number) === t);
             hit = c ? [c.name ?? `Cycle ${c.number}`, false, `/cycles#${c.number}`] : null;
+            look = c ?? look;
           } else if (pin.kind === 'Folder') {
             const f = folders.find((x) => String(x.id) === t);
             hit = f ? [f.name, false, '/views'] : null;
           } else hit = [t, false, t];
-          return hit ? [{ pin, label: pin.title ?? hit[0], archived: hit[1], route: hit[2] }] : [];
+          return hit ? [{ pin, label: pin.title ?? hit[0], archived: hit[1], route: hit[2], icon: look.icon ?? null, color: look.color ?? null }] : [];
         });
         for (const p of [...pins]) if (!resolved.some((r) => r.pin.id === p.id)) remove(pins, p.id, 'pin');
         return resolved;
@@ -1469,6 +1499,9 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
       undo: async () => undoRedo(true),
       redo: async () => undoRedo(false),
       undoStatus: async () => status(),
+      revertStep: async (step) => (since.revert(step), status()),
+      since: async () => since.report(),
+      markSeen: async (at) => since.markSeen(at),
     },
     workspace: {
       status: async () => ({ ...workspace }),
@@ -1488,7 +1521,9 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         }
         workspace = { setup_done: true, name: name.trim(), key, timezone: timezone ?? workspace.timezone };
         settings.set('issue_prefix', key);
-        for (const i of s.issues) i.key = `${key}-${i.id}`;
+        // Rewriting the keys is a write to every issue, so it bumps updated_at (core: migration 0035's trigger).
+        const at = now();
+        for (const i of s.issues) [i.key, i.updated_at] = [`${key}-${i.id}`, at];
         return { ...workspace };
       },
     },
@@ -1586,7 +1621,7 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         return text;
       },
     },
-    sync: { status: async () => off, now: async () => off },
+    sync: { status: async () => seed.sync ?? off, now: async () => seed.sync ?? off },
     gcal: { connect: ok, listCalendars: async () => [['primary', 'Primary']] },
     reminders: { listLists: async () => [['1', 'Reminders']] },
   };
@@ -1701,7 +1736,7 @@ const history: Change[] = [
   ...MOVES.map(([n, ago, from, to]) => [n, ago, 'status_id', from, to] as const),
   ...REVISIONS.map(([n, ago, from, to]) => [n, ago, 'points', from, to] as const),
 ].map(([n, ago, field, old_value, new_value], id) => ({
-  id: id + 1, at: `${day(-ago)}T12:00:00Z`, source: 'Ui', entity: 'issue', entity_id: String(n), field, old_value, new_value,
+  id: id + 1, at: `${day(-ago)}T12:00:00Z`, source: 'Ui', entity: 'issue', entity_id: String(n), field, old_value, new_value, agent: null,
 }));
 const issues: Issue[] = rows.map((r, k) => {
   const n = k + 1;

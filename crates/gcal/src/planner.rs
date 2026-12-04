@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, TimeZone, Utc};
 use chrono_tz::Tz;
 use sha2::{Digest, Sha256};
-use taskapp_core::{Due, Event, Issue, Project, Status, StatusCategory, WorkBlock};
+use taskapp_core::{Due, Event, Issue, Label, Project, Status, StatusCategory, WorkBlock};
 
 /// Digest notification time, local to the user's zone.
 pub const DIGEST_NOTIFY_LOCAL: NaiveTime = NaiveTime::from_hms_opt(8, 0, 0).expect("valid time");
@@ -49,10 +49,12 @@ pub enum EventOp {
     },
 }
 
-/// The encoding of the digest reminder is decided by a later probe of the real Google API.
-#[must_use]
-pub fn digest_reminder_minutes() -> Option<u32> {
-    None
+/// What a digest leaves out and which day counts as today.
+pub struct DigestRules<'a> {
+    pub labels: &'a [Label],
+    /// Label or status names (any case) whose issues stay out of digests.
+    pub leave_out: &'a [String],
+    pub today: NaiveDate,
 }
 
 /// An unknown zone falls back to UTC so the timed event still exists.
@@ -63,7 +65,7 @@ pub fn desired(
     projects: &[Project],
     blocks: &[WorkBlock],
     tz: &str,
-    _issue_prefix: &str,
+    rules: &DigestRules,
 ) -> Vec<DesiredEvent> {
     let zone: Tz = tz.parse().unwrap_or(chrono_tz::UTC);
     let open: Vec<&Issue> = issues.iter().filter(|i| is_open(i, statuses)).collect();
@@ -71,7 +73,7 @@ pub fn desired(
         .iter()
         .filter_map(|i| timed_event(i, projects, zone))
         .collect();
-    events.extend(digest_events(&open, projects, zone));
+    events.extend(digest_events(&open, statuses, projects, zone, rules));
     events.extend(block_events(blocks, issues, statuses, projects));
     events
 }
@@ -162,49 +164,80 @@ fn timed_event(issue: &Issue, projects: &[Project], zone: Tz) -> Option<DesiredE
     })
 }
 
-/// An all-day event cannot carry an 08:00 reminder (Google counts minutes back from midnight and
-/// rejects negatives), so each digest is paired with a short timed event at 08:00 local that carries the popup.
-fn digest_events(open: &[&Issue], projects: &[Project], zone: Tz) -> Vec<DesiredEvent> {
+fn left_out(i: &Issue, statuses: &[Status], rules: &DigestRules) -> bool {
+    let named = |n: &str| rules.leave_out.iter().any(|l| l.eq_ignore_ascii_case(n));
+    i.label_ids
+        .iter()
+        .filter_map(|id| rules.labels.iter().find(|l| l.id == *id))
+        .any(|l| named(&l.name))
+        || statuses
+            .iter()
+            .any(|s| s.id == i.status_id && named(&s.name))
+}
+
+/// One visible entry a day: a short timed event at 08:00 local that carries the popup (an all-day event cannot,
+/// Google counts reminder minutes back from midnight and rejects negatives). It names the task when there is one,
+/// lists titles in the notes, and today's also counts what is overdue.
+fn digest_events(
+    open: &[&Issue],
+    statuses: &[Status],
+    projects: &[Project],
+    zone: Tz,
+    rules: &DigestRules,
+) -> Vec<DesiredEvent> {
     let mut by_date: BTreeMap<NaiveDate, Vec<&Issue>> = BTreeMap::new();
-    for issue in open {
+    let mut overdue: Vec<&Issue> = vec![];
+    for issue in open.iter().filter(|i| !left_out(i, statuses, rules)) {
         if let Some(Due::Date(date)) = &issue.due {
             by_date.entry(*date).or_default().push(issue);
+            if *date < rules.today {
+                overdue.push(issue);
+            }
         }
+    }
+    // Overdue issues are listed on today's digest, which exists even when nothing else is due today.
+    if !overdue.is_empty() {
+        by_date.entry(rules.today).or_default();
     }
     by_date
         .into_iter()
-        .flat_map(|(date, group)| {
-            let summary = match group.len() {
-                1 => "Due today: 1 task".to_string(),
-                n => format!("Due today: {n} tasks"),
-            };
-            let description = group
-                .iter()
-                .map(|i| header(i, projects))
-                .collect::<Vec<_>>()
-                .join("\n\n");
-            let alert = zone
-                .from_local_datetime(&date.and_time(DIGEST_NOTIFY_LOCAL))
-                .earliest()
-                .map(|t| t.with_timezone(&Utc))
-                .map(|start| DesiredEvent {
-                    managed_key: format!("digest-alert:{date}"),
-                    summary: summary.clone(),
-                    description: description.clone(),
-                    timing: EventTiming::Timed {
-                        start,
-                        end: start + Duration::minutes(15),
-                    },
-                    reminder_minutes: Some(0),
+        .filter_map(|(date, group)| {
+            let overdue: &[&Issue] = if date == rules.today { &overdue } else { &[] };
+            let due = group;
+            let mut parts = vec![];
+            match due.as_slice() {
+                [] => {}
+                [one] => parts.push(format!("Due: {}", one.title)),
+                many => parts.push(format!("Due today: {} tasks", many.len())),
+            }
+            if !overdue.is_empty() {
+                let n = overdue.len();
+                parts.push(if parts.is_empty() {
+                    format!("{n} overdue")
+                } else {
+                    format!("and {n} overdue")
                 });
-            let digest = DesiredEvent {
-                managed_key: format!("digest:{date}"),
-                summary,
-                description,
-                timing: EventTiming::AllDay(date),
-                reminder_minutes: digest_reminder_minutes(),
-            };
-            std::iter::once(digest).chain(alert)
+            }
+            let mut sections: Vec<String> = due.iter().map(|i| header(i, projects)).collect();
+            sections.extend(
+                overdue
+                    .iter()
+                    .map(|i| format!("Overdue: {}", header(i, projects))),
+            );
+            let start = zone
+                .from_local_datetime(&date.and_time(DIGEST_NOTIFY_LOCAL))
+                .earliest()?
+                .with_timezone(&Utc);
+            Some(DesiredEvent {
+                managed_key: format!("digest-alert:{date}"),
+                summary: parts.join(" "),
+                description: sections.join("\n\n"),
+                timing: EventTiming::Timed {
+                    start,
+                    end: start + Duration::minutes(15),
+                },
+                reminder_minutes: Some(0),
+            })
         })
         .collect()
 }
@@ -398,13 +431,33 @@ mod tests {
     }
 
     fn run(issues: &[Issue], blocks: &[WorkBlock]) -> Vec<DesiredEvent> {
-        desired(issues, &statuses(), &[project()], blocks, NY, "ABC")
+        run_on(issues, blocks, date_of(1), &[], &[])
     }
 
-    /// Only the all-day digests, without their 08:00 alert events.
+    fn date_of(d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 11, d).expect("valid date")
+    }
+
+    fn run_on(
+        issues: &[Issue],
+        blocks: &[WorkBlock],
+        today: NaiveDate,
+        labels: &[Label],
+        leave_out: &[&str],
+    ) -> Vec<DesiredEvent> {
+        let leave_out: Vec<String> = leave_out.iter().map(|s| (*s).to_string()).collect();
+        let rules = DigestRules {
+            labels,
+            leave_out: &leave_out,
+            today,
+        };
+        desired(issues, &statuses(), &[project()], blocks, NY, &rules)
+    }
+
+    /// Only the digests.
     fn run_digests(issues: &[Issue]) -> Vec<DesiredEvent> {
         let mut events = run(issues, &[]);
-        events.retain(|e| e.managed_key.starts_with("digest:"));
+        events.retain(|e| e.managed_key.starts_with("digest-alert:"));
         events
     }
 
@@ -445,12 +498,8 @@ mod tests {
         let events = run_digests(&[issue(1, Some(date(21))), issue(2, Some(date(21)))]);
         assert_eq!(events.len(), 1);
         let e = &events[0];
-        assert_eq!(e.managed_key, "digest:2026-11-21");
+        assert_eq!(e.managed_key, "digest-alert:2026-11-21");
         assert_eq!(e.summary, "Due today: 2 tasks");
-        assert_eq!(
-            e.timing,
-            EventTiming::AllDay(NaiveDate::from_ymd_opt(2026, 11, 21).expect("valid date"))
-        );
         assert!(
             e.description
                 .contains("ABC-1 Task 1\nPriority: High | Project: Home\ntaskapp://issue/ABC-1")
@@ -465,8 +514,8 @@ mod tests {
     fn single_task_digest_singular() {
         let events = run_digests(&[issue(1, Some(date(21)))]);
         assert_eq!(events.len(), 1);
-        assert_eq!(events[0].summary, "Due today: 1 task");
-        assert_eq!(events[0].reminder_minutes, digest_reminder_minutes());
+        assert_eq!(events[0].summary, "Due: Task 1");
+        assert!(events[0].description.contains("ABC-1 Task 1"));
     }
 
     #[test]
@@ -517,7 +566,7 @@ mod tests {
         assert!(timed.description.contains("2026-11-21 00:00 CET"));
         let digest = events
             .iter()
-            .find(|e| e.managed_key == "digest:2026-11-21")
+            .find(|e| e.managed_key == "digest-alert:2026-11-21")
             .expect("digest on the 21st");
         assert_eq!(digest.summary, "Due today: 2 tasks");
     }
@@ -525,7 +574,11 @@ mod tests {
     #[test]
     fn date_moved_to_timed_removes_from_digest() {
         let before = run(&[issue(1, Some(date(21)))], &[]);
-        assert!(before.iter().any(|e| e.managed_key == "digest:2026-11-21"));
+        assert!(
+            before
+                .iter()
+                .any(|e| e.managed_key == "digest-alert:2026-11-21")
+        );
         let after = run(
             &[issue(
                 1,
@@ -536,17 +589,17 @@ mod tests {
             )],
             &[],
         );
-        assert!(after.iter().all(|e| !e.managed_key.starts_with("digest:")));
+        assert!(after.iter().all(|e| !e.managed_key.starts_with("digest")));
     }
 
     #[test]
     fn two_digests_on_different_dates_are_separate_events() {
         let events = run_digests(&[issue(1, Some(date(21))), issue(2, Some(date(22)))]);
         assert_eq!(events.len(), 2);
-        assert_eq!(events[0].managed_key, "digest:2026-11-21");
-        assert_eq!(events[0].summary, "Due today: 1 task");
-        assert_eq!(events[1].managed_key, "digest:2026-11-22");
-        assert_eq!(events[1].summary, "Due today: 1 task");
+        assert_eq!(events[0].managed_key, "digest-alert:2026-11-21");
+        assert_eq!(events[0].summary, "Due: Task 1");
+        assert_eq!(events[1].managed_key, "digest-alert:2026-11-22");
+        assert_eq!(events[1].summary, "Due: Task 2");
     }
 
     #[test]
@@ -599,8 +652,73 @@ mod tests {
     }
 
     #[test]
-    fn digest_reminder_is_none_until_probe() {
-        assert_eq!(digest_reminder_minutes(), None);
+    fn digest_is_the_only_entry_for_a_day() {
+        let events = run(&[issue(1, Some(date(21)))], &[]);
+        assert!(events.iter().all(|e| !e.managed_key.starts_with("digest:")));
+        assert_eq!(events.len(), 1);
+    }
+
+    fn label(id: i64, name: &str) -> Label {
+        Label {
+            id: taskapp_core::LabelId(id),
+            name: name.into(),
+            color: String::new(),
+            color_hex: String::new(),
+            icon: None,
+            group_id: None,
+        }
+    }
+
+    #[test]
+    fn digest_leaves_out_named_labels_and_statuses() {
+        let mut ai = issue(1, Some(date(21)));
+        ai.label_ids = vec![taskapp_core::LabelId(9)];
+        let mut sts = statuses();
+        sts.push(status(4, StatusCategory::Started));
+        sts[3].name = "Someday".into();
+        let mut someday = issue(2, Some(date(21)));
+        someday.status_id = StatusId(4);
+        let mine = issue(3, Some(date(21)));
+        let labels = [label(9, "for ai")];
+        let leave = ["For AI", "Someday"];
+        let leave_out: Vec<String> = leave.iter().map(|s| (*s).to_string()).collect();
+        let rules = DigestRules {
+            labels: &labels,
+            leave_out: &leave_out,
+            today: date_of(1),
+        };
+        let events = desired(&[ai, someday, mine], &sts, &[project()], &[], NY, &rules);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].summary, "Due: Task 3");
+        assert!(!events[0].description.contains("Task 1"));
+    }
+
+    #[test]
+    fn digest_with_only_left_out_issues_does_not_exist() {
+        let mut ai = issue(1, Some(date(21)));
+        ai.label_ids = vec![taskapp_core::LabelId(9)];
+        let events = run_on(&[ai], &[], date_of(1), &[label(9, "For AI")], &["For AI"]);
+        assert_eq!(events.len(), 0);
+    }
+
+    #[test]
+    fn todays_digest_counts_overdue() {
+        let overdue = issue(1, Some(date(10)));
+        let today = issue(2, Some(date(12)));
+        let events = run_on(&[overdue.clone(), today], &[], date_of(12), &[], &[]);
+        let e = events
+            .iter()
+            .find(|e| e.managed_key == "digest-alert:2026-11-12")
+            .expect("today");
+        assert_eq!(e.summary, "Due: Task 2 and 1 overdue");
+        assert!(e.description.contains("Overdue: ABC-1 Task 1"));
+        // Nothing else due today: the digest still exists and says so.
+        let events = run_on(&[overdue], &[], date_of(12), &[], &[]);
+        let e = events
+            .iter()
+            .find(|e| e.managed_key == "digest-alert:2026-11-12")
+            .expect("today");
+        assert_eq!(e.summary, "1 overdue");
     }
 
     fn cairn_event(all_day: bool, start: (u32, u32), end: Option<(u32, u32)>) -> Event {

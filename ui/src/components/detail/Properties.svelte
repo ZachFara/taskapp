@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { askDelete } from '../../lib/rowUi.svelte';
   import LabelPicker from './LabelPicker.svelte';
   import { api } from '../../lib/api';
@@ -10,7 +11,7 @@
   import PriorityGlyph from '../../ui/PriorityGlyph.svelte';
   import StatusGlyph from '../../ui/StatusGlyph.svelte';
   import TextInput from '../../ui/TextInput.svelte';
-  import { comesBackText, dueFrom, dueParts, humanDate, isDate, isTime, minutes, PRIORITIES, priorityGlyph } from './format';
+  import { comesBackText, dueFrom, dueParts, humanDate, isTime, minutes, PRIORITIES, priorityGlyph } from './format';
   import IssuePicker from './IssuePicker.svelte';
   import OptionList from './OptionList.svelte';
   import { fieldList, fieldOn } from '../../lib/fields.svelte';
@@ -144,7 +145,7 @@
   <PropertyRow id="start" name="Start" cmd="issue.detail.start" bind:openRow>
     {#snippet value()}{humanDate(issue.start_date)}{/snippet}
     {#snippet editor()}
-      <TextInput type="date" label="Start date" value={issue.start_date ?? ''} oninput={(e) => { const v = (e.currentTarget as HTMLInputElement).value; if (isDate(v)) save({ start_date: v || null }); }} />
+      <span style="display: contents" use:dateCommit={(v) => save({ start_date: v || null })}><TextInput type="date" label="Start date" value={issue.start_date ?? ''} /></span>
     {/snippet}
   </PropertyRow>
   {/snippet}
@@ -154,7 +155,7 @@
     {#snippet value()}{due.date ? `${humanDate(due.date)}${due.timed ? ` ${due.time}` : ''}` : 'None'}{/snippet}
     {#snippet editor()}
       <div class="stack">
-        <TextInput type="date" label="Due date" value={due.date} oninput={(e) => { const v = (e.currentTarget as HTMLInputElement).value; if (isDate(v)) save({ due: dueFrom(v, due.timed ? due.time : null) }); }} />
+        <span style="display: contents" use:dateCommit={(v) => save({ due: dueFrom(v, due.timed ? due.time : null) })}><TextInput type="date" label="Due date" value={due.date} /></span>
         <span class="inline"><Checkbox label="Due time" bind:checked={() => due.timed, (on) => on !== due.timed && save({ due: dueFrom(due.date, on ? due.time : null) })} disabled={!due.date} /> Time of day</span>
         {#if due.timed}
           <TextInput type="time" label="Due time of day" value={due.time} onchange={(v) => isTime(v) && save({ due: dueFrom(due.date, v) })} />
@@ -213,7 +214,7 @@
     {#snippet value()}{issue.follow_up ?? ''}{#if issue.follow_up === null}{@render none()}{/if}{/snippet}
     {#snippet editor(close)}
       <div class="stack">
-        <TextInput type="date" label="Follow up on" value={issue.follow_up ?? ''} onchange={(v) => { close(); save({ follow_up: v || null }); }} />
+        <span style="display: contents" use:dateCommit={(v) => { close(); save({ follow_up: v || null }); }}><TextInput type="date" label="Follow up on" value={issue.follow_up ?? ''} /></span>
         {#if issue.follow_up !== null}<Button onclick={() => { close(); save({ follow_up: null }); }}>No follow-up day</Button>{/if}
       </div>
     {/snippet}
@@ -225,7 +226,7 @@
     {#snippet value()}{comesBackText(issue.hidden_until!)}{/snippet}
     {#snippet editor(close)}
       <div class="stack">
-        <TextInput type="date" label="Comes back on" value={issue.hidden_until ?? ''} onchange={(v) => { if (v) { close(); save({ hidden_until: v }); } }} />
+        <span style="display: contents" use:dateCommit={(v) => { if (v) { close(); save({ hidden_until: v }); } }}><TextInput type="date" label="Comes back on" value={issue.hidden_until ?? ''} /></span>
         <Button onclick={() => { close(); save({ hidden_until: null }); }}>Clear</Button>
       </div>
     {/snippet}

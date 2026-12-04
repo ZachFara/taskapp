@@ -3,6 +3,7 @@
   import Button from '../../ui/Button.svelte';
   import ChartTable from './ChartTable.svelte';
   import EmptyChart from './EmptyChart.svelte';
+  import { localX } from '../../ui/anchor';
   import { fit } from './fit';
   import { area, band, niceTicks, scales, spread, step, summary, timed, todayIndex, xLabels, type Day, type Step } from './geometry';
 
@@ -51,6 +52,8 @@
   const mark = $derived(todayIndex(list, today));
   // Only what has happened is drawn after the fact: after today there is no data, so the actual lines stop there.
   const at = $derived(steps?.length && mark !== null ? Math.min(list.length - 1, mark + nowHour / 24) : (mark ?? list.length - 1));
+  // shortcut: 40px is a guess at the label's width; the label goes right of the line when it would reach the y ticks.
+  const nearStart = $derived(s.x(at) - box.left < 40);
   const all = $derived(timed(list, steps));
   const live = $derived.by(() => {
     const kept = all.filter((p) => p.at <= at);
@@ -77,8 +80,7 @@
   const idealEnd = $derived(list.length ? list.at(-1)!.scope : 0);
 
   function move(e: PointerEvent) {
-    const r = (e.currentTarget as Element).getBoundingClientRect();
-    const frac = (e.clientX - r.left - box.left) / (w - box.left - box.right);
+    const frac = localX(e, e.currentTarget as Element) / (w - box.left - box.right);
     hover = Math.min(list.length - 1, Math.max(0, Math.round(frac * (list.length - 1))));
   }
   const tip = $derived(hover === null ? null : list[hover]);
@@ -128,14 +130,14 @@
 
         {#if mark !== null}
           <line class="today" x1={s.x(at)} x2={s.x(at)} y1={box.top - 4} y2={base} />
-          <text class="today-label" x={s.x(at) + 4} y={box.top + 4}>Today</text>
+          <text class="today-label" x={s.x(at) + (nearStart ? 4 : -4)} y={box.top + 4} text-anchor={nearStart ? 'start' : 'end'}>Today</text>
         {/if}
         {#if hover !== null}<line class="guide" x1={s.x(hover)} x2={s.x(hover)} y1={box.top} y2={base} />{/if}
         {#each marks as m (m.tone)}<text class={`end-label ${m.tone}`} x={m.x + 6} y={m.y}>{m.text}</text>{/each}
         <rect class="hit" x={box.left} y="0" width={w - box.left - box.right} height={h} role="presentation" onpointermove={move} onpointerleave={() => (hover = null)} />
       </svg>
       {#if tip && hover !== null}
-        <div class="tip" aria-hidden="true" style:left={`${Math.min(s.x(hover), w - 190)}px`}>{said}</div>
+        <div class="tip" aria-hidden="true" class:flip={s.x(hover) > w / 2} style:left={`${s.x(hover)}px`}>{said}</div>
       {/if}
       <div class="said" role="status">{said}</div>
     </div>
@@ -172,6 +174,7 @@
   .end-label.done { fill: var(--accent); }
   .hit { fill: transparent; }
   .tip { position: absolute; top: 0; padding: var(--s-2) var(--s-4); background: var(--card); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--ink); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+  .tip.flip { transform: translateX(-100%); }
   .more { display: flex; }
   svg:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
   .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

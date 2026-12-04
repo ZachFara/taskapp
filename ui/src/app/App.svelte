@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, setContext, tick, untrack } from 'svelte';
   import { matchRoute, navigate } from './routes';
-  import { FEATURES, isOn, ROUTES } from '../lib/features.svelte';
+  import { FEATURES, isOn, loadFeatures, ROUTES } from '../lib/features.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import { api } from '../lib/api';
   import { attachKeys, type Ctx, type Layout } from '../lib/commands';
@@ -24,12 +24,20 @@
   import LinkSolution from '../components/LinkSolution.svelte';
   import NextPrompt from '../components/NextPrompt.svelte';
   import { fresh } from '../lib/motion.svelte';
-  import { follow, openInTab, startRoute, tabs } from '../lib/tabs.svelte';
+  import { follow, home, openInTab, startRoute, tabs } from '../lib/tabs.svelte';
   import TabBar from '../components/TabBar.svelte';
   import { dismiss, onWrote, say } from '../components/undoState.svelte';
+  import { watchDockBadge } from '../lib/dockBadge.svelte';
+  import { setWindowTitle } from '../lib/windowChrome';
 
+  const launching = location.pathname === '/';
   let path = $state(startRoute(location.pathname));
   if (path !== location.pathname) history.replaceState(null, '', path);
+  // Going to '/' (Restore, Done in Process Inbox) lands on the launch page.
+  function moved() {
+    path = home(location.pathname);
+    if (path !== location.pathname) history.replaceState(null, '', path);
+  }
   // The active tab remembers each page the app moves to.
   $effect(() => {
     const p = path;
@@ -41,6 +49,9 @@
   const Page = $derived(match?.component);
   // A page whose feature is switched off says so instead of opening.
   const off = $derived(FEATURES.find((f) => f.name === ROUTES['/' + path.split('/')[1]] && !isOn(f.name)));
+
+  // Features load after the first paint; a launch page that turns out to be switched off gives way to the first one on.
+  onMount(() => void loadFeatures().then(() => launching && off && navigate('/')));
 
   // 'loading' draws nothing, so a set-up workspace never flashes the setup screen.
   let setup = $state<'loading' | 'needed' | 'done'>('loading');
@@ -63,8 +74,9 @@
   // What commands see; getters keep it live, so the key engine never holds a stale copy.
   const ctx: Ctx = {
     get route() { return path; },
-    get selection() { return selection.selected; },
-    get focusedIssueId() { return selection.focused; },
+    // Only rows this page draws count; a focus or selection left behind by another page must not be acted on.
+    get selection() { return selection.selected.filter((id) => selection.shows(id)); },
+    get focusedIssueId() { return selection.shows(selection.focused) ? selection.focused : null; },
     get openIssueId() { return panelId ?? pageIssueId; },
     get layout() { return selection.layout; },
     get api() { return api; },
@@ -89,17 +101,18 @@
     if (f !== null && untrack(() => selectedIssueId.value) !== null) selectedIssueId.value = f;
   });
 
-  const LABELS: Record<string, string> = { my: 'My issues', inbox: 'Inbox', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals' , waiting: 'Waiting for' };
+  const LABELS: Record<string, string> = { today: 'Today', since: 'Since you looked', process: 'Process Inbox', review: 'Weekly review', pinned: 'Pinned', cycles: 'Cycles', dashboard: 'Dashboard', decisions: 'Decisions', events: 'Events', event: 'Events', projects: 'Projects', views: 'Views', settings: 'Settings', design: 'Design', goals: 'Goals', goal: 'Goals', waiting: 'Waiting for', tickler: 'Tickler', plan: 'Today plan', next: 'Next actions', archive: 'Archive', focus: 'Focus', timeline: 'Timeline' };
   // A parent part that has a page of its own links to it (Projects, Views, Events, Cycles, Settings).
-  const PAGES: Record<string, string> = { view: '/views', views: '/views', project: '/projects', projects: '/projects', event: '/events', events: '/events', cycles: '/cycles', settings: '/settings' };
+  const PAGES: Record<string, string> = { view: '/views', views: '/views', project: '/projects', projects: '/projects', event: '/events', events: '/events', cycles: '/cycles', settings: '/settings/general' };
   const crumbOf = (route: string) => {
     const [a, b] = route.split('/').slice(1);
     const parent = (label: string) => ({ label, href: PAGES[a] });
-    if (!a) return [{ label: 'Pinned' }];
     if (a === 'view') return [parent('Views'), { label: views.find((v) => String(v.id) === b)?.name ?? b }];
     if (a === 'project') return [parent('Projects'), { label: projects.find((p) => p.slug === b)?.name ?? b }];
     if (a === 'issue') return [{ label: 'Issues' }, { label: b }];
+    if (a === 'focus') return [{ label: 'Focus' }, { label: b }];
     if (a === 'event') return [parent('Events')]; // the page heading names it
+    if (a === 'focus') return [{ label: 'Focus' }, { label: b }]; // the key stays as written
     const top = LABELS[a] ?? a;
     return b ? [parent(top), { label: b[0].toUpperCase() + b.slice(1).replace(/-/g, ' ') }] : [{ label: top }];
   };
@@ -111,6 +124,9 @@
     return issue ? `${issue.key} ${issue.title}` : name;
   };
 
+  // The window says where you are: "Inbox · Cairn".
+  $effect(() => setWindowTitle(`${tabTitle(path)} · Cairn`));
+
   onMount(() => {
     initTheme(api);
     // A backend without workspace_status (mock before it lands) counts as set up, so the app stays usable.
@@ -121,6 +137,7 @@
   });
 
   $effect(() => (setup === 'done' ? attachKeys(() => ctx) : undefined));
+  $effect(() => (setup === 'done' ? watchDockBadge() : undefined));
 
   async function openQuickAdd(extra: IssueDefaults | null = null) {
     let fromView: IssueDefaults | null = null;
@@ -148,15 +165,12 @@
   // Registry commands that open a root surface announce themselves as window events.
   $effect(() => {
     const on: [string, (e: Event) => void][] = [
-      ['command:palette.open', (e) => ((palettePage = (e as CustomEvent<{ page?: string } | null>).detail?.page), (paletteIssues = false), (overlay = 'palette'))],
+      // Quick add owns its typed text: the menu would replace it and lose the draft.
+      ['command:palette.open', (e) => overlay !== 'quickadd' && ((palettePage = (e as CustomEvent<{ page?: string } | null>).detail?.page), (paletteIssues = false), (overlay = 'palette'))],
       ['command:nav.search', () => ((palettePage = undefined), (paletteIssues = true), (overlay = 'palette'))],
       ['command:issue.create', (e) => openQuickAdd((e as CustomEvent<{ defaults?: IssueDefaults } | null>).detail?.defaults ?? null)],
       ['command:view.refresh', () => {
         if (path.startsWith('/view/')) dispatchEvent(new Event('rows:changed'));
-        else if (path === '/my') {
-          dispatchEvent(new Event('rows:changed'));
-          void refreshAll({ filter: null, sorts: [], group_by: null, layout: 'List', columns: [], include_archived: false });
-        }
         else refreshed++;
       }],
       ['command:settings.restore', () => (restoreOpen = true)],
@@ -222,7 +236,7 @@
   }
 </script>
 
-<svelte:window onpopstate={() => (path = location.pathname)} onclickcapture={openInTab} onauxclickcapture={openInTab} />
+<svelte:window onpopstate={moved} onclickcapture={openInTab} onauxclickcapture={openInTab} />
 
 {#if setup === 'needed'}
   <Setup ondone={() => (setup = 'done')} />

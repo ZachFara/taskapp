@@ -5,19 +5,19 @@ import GoalPage from '../components/GoalPage.svelte';
 import GoalsPage from '../components/GoalsPage.svelte';
 import DashboardPage from '../components/dashboard/DashboardPage.svelte';
 import CyclesPage from '../components/CyclesPage.svelte';
-import InboxPage from '../components/InboxPage.svelte';
 import FocusPage from '../components/FocusPage.svelte';
 import IssueDetail from '../components/IssueDetail.svelte';
 import NextPage from '../components/NextPage.svelte';
 import TicklerPage from '../components/TicklerPage.svelte';
 import WaitingPage from '../components/WaitingPage.svelte';
-import MyIssuesPage from '../components/MyIssuesPage.svelte';
 import PlanPage from '../components/PlanPage.svelte';
 import ProcessPage from '../components/ProcessPage.svelte';
 import ReviewPage from '../components/ReviewPage.svelte';
+import SincePage from '../components/SincePage.svelte';
 import PinnedPage from '../components/PinnedPage.svelte';
 import ProjectPage from '../components/ProjectPage.svelte';
 import ProjectsPage from '../components/ProjectsPage.svelte';
+import TodayPage from '../components/TodayPage.svelte';
 import ViewsPage from '../components/ViewsPage.svelte';
 import EventPage from '../components/events/EventPage.svelte';
 import EventsPage from '../components/events/EventsPage.svelte';
@@ -27,7 +27,8 @@ import ViewPage from './ViewPage.svelte';
 import DesignGallery from './DesignGallery.svelte';
 
 export const routes: { pattern: string; component: Component }[] = [
-  { pattern: '/', component: PinnedPage }, // the app window opens on '/'
+  // The app window opens on '/', which App sends on to the launch page; the route never shows itself.
+  { pattern: '/today', component: TodayPage },
   { pattern: '/view/:id', component: ViewPage },
   { pattern: '/view/:id/:layout', component: ViewPage },
   { pattern: '/issue/:key', component: IssueDetail },
@@ -43,18 +44,18 @@ export const routes: { pattern: string; component: Component }[] = [
   { pattern: '/goal/:id', component: GoalPage },
   { pattern: '/next', component: NextPage },
   { pattern: '/waiting', component: WaitingPage },
+  { pattern: '/since', component: SincePage },
   { pattern: '/tickler', component: TicklerPage },
   { pattern: '/events', component: EventsPage },
   { pattern: '/event/:id', component: EventPage },
   { pattern: '/settings/:section', component: Settings },
-  { pattern: '/design', component: DesignGallery },
-  { pattern: '/inbox', component: InboxPage },
   { pattern: '/process', component: ProcessPage },
   { pattern: '/review', component: ReviewPage },
   { pattern: '/plan', component: PlanPage },
-  { pattern: '/my', component: MyIssuesPage },
   { pattern: '/projects', component: ProjectsPage },
   { pattern: '/views', component: ViewsPage },
+  // The design gallery is for development only; a shipped app has no route to it.
+  ...(import.meta.env.DEV ? [{ pattern: '/design', component: DesignGallery }] : []),
 ];
 
 /** The first route whose pattern fits `path`, with its `:name` segments as params. */
@@ -73,7 +74,7 @@ export function matchRoute(path: string) {
   return null;
 }
 
-export function navigate(path: string) {
-  history.pushState(null, '', path);
+export function navigate(path: string, replace = false) {
+  history[replace ? 'replaceState' : 'pushState'](null, '', path);
   dispatchEvent(new PopStateEvent('popstate'));
 }

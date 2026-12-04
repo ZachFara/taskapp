@@ -47,8 +47,8 @@ afterAll(async () => {
 async function open(path = '/view/1', showProjects = true) {
   await page?.close();
   page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  // The sidebar lists every project only when the device switch is on.
-  await page.addInitScript((on) => on && localStorage.setItem('sidebar.showProjects', '1'), showProjects);
+  // The sidebar lists every view and project, in their folders, only when the device switches are on; else a short list.
+  await page.addInitScript((on) => { localStorage.setItem('sidebar.showViews', '1'); if (on) localStorage.setItem('sidebar.showProjects', '1'); }, showProjects);
   page.setDefaultTimeout(Number(process.env.WALK_TIMEOUT ?? 5_000)); // WALK_TIMEOUT: more time on a loaded machine
   await page.goto(base + path);
   await page.locator('aside.sidebar').waitFor();
@@ -103,7 +103,7 @@ describe('walk folders', { timeout: 40_000 }, () => {
 
   it('a folder and a project view are pinned, and the project view is dragged into a view folder', async () => {
     await open('/views', false);
-    await pw(side().locator('[aria-label=Projects] li.row')).toHaveCount(1); // only "All projects"
+    await pw(side().locator('[aria-label=Projects] li.row')).toHaveCount(3); // the two started projects and "All projects"
     await page.getByRole('button', { name: 'New view' }).first().click();
     await page.getByRole('tab', { name: 'Projects' }).click();
     await page.getByRole('button', { name: 'Create view' }).click();

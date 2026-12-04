@@ -17,7 +17,7 @@
     <p class="note">Nothing is waiting on an unfinished blocker.</p>
   {:else}
     <table>
-      <thead><tr><th scope="col">Issue</th><th scope="col">Blocked by</th><th scope="col">Days</th></tr></thead>
+      <thead><tr><th scope="col">Issue</th><th scope="col">Blocked by</th><th scope="col" class="days">Days</th></tr></thead>
       <tbody>
         {#each b.now as i (i.issue_id)}<tr><th scope="row"><span class="key">{i.key}</span> {i.title}</th><td>{i.blocked_by.join(', ')}</td><td class="days">{i.days} d</td></tr>{/each}
       </tbody>
@@ -43,7 +43,7 @@
   th, td { text-align: left; padding: var(--s-2) var(--s-3) var(--s-2) 0; font-size: var(--fs-sm); }
   thead th { color: var(--muted); font-weight: 500; }
   tbody th { font-weight: 500; }
-  .days { white-space: nowrap; }
+  .days { white-space: nowrap; text-align: right; padding-right: 0; }
   .key { color: var(--muted); }
   .note { margin: var(--s-4) 0 0; color: var(--muted); font-size: var(--fs-sm); }
 </style>

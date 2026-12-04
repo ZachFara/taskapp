@@ -22,11 +22,13 @@ const wire = new Map<string, [string, string, string[]]>(
 const isTime = (k: string) => k === 'at' || k === 'since' || k.endsWith('_at');
 export function normalise(v: unknown, key = ''): unknown {
   if (Array.isArray(v)) return v.map((x) => normalise(x));
-  // A history row's id counts every entity's changes, which the mock does not keep.
-  if (v && typeof v === 'object' && 'entity_id' in v && 'old_value' in v) return normalise({ ...v, id: '<id>' });
-  // A stale row's day count follows the clock, like its since: the two sides run at different moments.
-  if (v && typeof v === 'object' && 'nudge_days' in v && 'since' in v) return normalise({ ...v, days: '<days>' });
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normalise(x, k)]));
+  if (v && typeof v === 'object') {
+    // A history row's id counts every entity's changes, which the mock does not keep.
+    const history = 'entity_id' in v && 'old_value' in v;
+    // A stale row's day count follows the clock, like its since: the two sides run at different moments.
+    const stale = 'nudge_days' in v && 'since' in v;
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, history && k === 'id' ? '<id>' : stale && k === 'days' ? '<days>' : normalise(x, k)]));
+  }
   // A progress step's hour of day is the moment it ran; the step's day and totals are still compared.
   if (key === 'hour' && typeof v === 'number') return '<time>';
   return isTime(key) && typeof v === 'string' ? '<time>' : v;

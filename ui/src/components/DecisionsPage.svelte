@@ -85,7 +85,7 @@
   {#if decisions.error}
     <p role="alert" class="error">{decisions.error}</p>
   {:else if decisions.loaded && shown.length === 0}
-    <EmptyState title={tab === 'open' ? 'Nothing waits for you' : 'No answered decisions yet'} hint="A decision is a question with options that an agent or you raise with `taskapp decision create`. Answer it here with one click." />
+    <EmptyState title={tab === 'open' ? 'Nothing waits for you' : 'No answered decisions yet'} hint="A decision is a question with options that an agent or you raise. Answer it here with one click." />
   {/if}
   {#if error}<p role="alert" class="error">{error}</p>{/if}
 
@@ -117,7 +117,7 @@
         <div class="extra">
           <TextInput label={`Note for "${d.question}"`} placeholder="Note with your answer (optional)" bind:value={() => notes[d.id] ?? '', (v) => (notes[d.id] = v)} />
           <TextInput label={`Own answer for "${d.question}"`} placeholder="Or answer in your own words" bind:value={() => texts[d.id] ?? '', (v) => (texts[d.id] = v)} />
-          <Button icon="check" disabled={!texts[d.id]?.trim()} onclick={() => answer(d, null, texts[d.id])}>Send answer</Button>
+          <Button icon="check" disabled={!texts[d.id]?.trim()} title={texts[d.id]?.trim() ? undefined : 'Write your answer first'} onclick={() => answer(d, null, texts[d.id])}>Send answer</Button>
           <Button onclick={() => withdraw(d)}>Withdraw</Button>
         </div>
       {:else}

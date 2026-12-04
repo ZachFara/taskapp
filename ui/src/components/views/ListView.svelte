@@ -84,7 +84,7 @@
   // Key, priority and status have their own leading columns, so they are not repeated.
   const allFields = $derived(shown(view.def, LIST_DEFAULT).filter((f) => !LEADING.includes(f.Fixed!) && (ctx.points || f.Fixed !== 'Points') && (f.Fixed !== 'Cycle' || isOn('cycles'))));
   let closedParents = $state<number[]>([]);
-  const WIDTH: Record<string, string> = { Label: '150px', Project: '140px', DueDate: '56px', Estimate: '72px', Key: '64px', Priority: 'var(--s-8)', Status: '120px', Cycle: '100px', StartDate: '56px', CreatedAt: '132px', UpdatedAt: '132px' };
+  const WIDTH: Record<string, string> = { Label: '150px', Project: '140px', DueDate: '112px', Estimate: '72px', Key: '64px', Priority: 'var(--s-8)', Status: '120px', Cycle: '100px', StartDate: '56px', CreatedAt: '132px', UpdatedAt: '132px' };
   const widthOf = (f: FieldRef) => (f.Property === undefined ? (WIDTH[f.Fixed!] ?? '100px') : ({ Select: '120px', MultiSelect: '150px', Checkbox: '56px', Url: '56px', Number: '72px', Date: '72px' } as Record<string, string>)[ctx.defs.find((d) => d.key === f.Property)?.kind ?? ''] ?? '140px');
   const rightAligned = (f: FieldRef) => f.Property === undefined ? ['DueDate', 'StartDate', 'Estimate', 'Points', 'CreatedAt', 'UpdatedAt'].includes(f.Fixed!) : ['Number', 'Date'].includes(ctx.defs.find((d) => d.key === f.Property)?.kind ?? '');
   // Metadata columns drop from the right (lowest priority) once the title would get less than TITLE_MIN.
@@ -520,6 +520,7 @@
   .cell { min-width: 0; display: flex; align-items: center; color: var(--muted); overflow: hidden; }
   .cell[data-right] { justify-content: flex-end; }
   .cell[data-overdue] { color: var(--signal); font-weight: 700; }
+  .cell[data-overdue]::before { content: 'Overdue '; margin-right: var(--s-2); }
   .anchor { position: fixed; width: 0; height: 0; }
   /* Wrapped lists: rows take the height their labels and titles need, never less than a normal row. */
   .list[data-wrap] .head, .list[data-wrap] .row { position: relative; height: auto; min-height: var(--row-h); padding-block: var(--s-2); }

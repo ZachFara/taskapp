@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { api } from '../../lib/api';
   import type { Event } from '../../lib/bindings';
   import Button from '../../ui/Button.svelte';
@@ -67,8 +68,8 @@
   {#snippet children()}
     <div class="fields">
       <label class="field"><span>Event title</span><TextInput bind:value={title} label="Event title" placeholder="Title" /></label>
-      <label class="field"><span>Date</span><TextInput bind:value={date} label="Date" type="date" /></label>
-      <label class="field"><span>End date (optional)</span><TextInput bind:value={endDate} label="End date (optional)" type="date" /></label>
+      <label class="field"><span>Date</span><span style="display: contents" use:dateCommit={(v) => (date = v)}><TextInput value={date} label="Date" type="date" /></span></label>
+      <label class="field"><span>End date (optional)</span><span style="display: contents" use:dateCommit={(v) => (endDate = v)}><TextInput value={endDate} label="End date (optional)" type="date" /></span></label>
       <label class="row"><Checkbox bind:checked={allDay} label="All day" /> All day</label>
       {#if !allDay}
         <label class="field"><span>From</span><TextInput bind:value={from} label="From" type="time" /></label>

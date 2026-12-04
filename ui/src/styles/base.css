@@ -71,6 +71,9 @@ h1, h2, h3, h4, h5, h6, p { margin: 0; }
   }
 }
 
+/* Off also stills the spinner and the skeleton shimmer, whose durations --motion-scale does not scale. */
+:root[data-motion-off] .spin, :root[data-motion-off] .skel { animation: none; }
+
 /* Motion, shared by every layer. Layers arrive over --dur-2 (menus, popovers, tooltips) or --dur-4 (dialogs, the
    command menu) and leave faster, over --dur-out: bits-ui keeps a layer mounted until its closing animation ends.
    A layer that opens from a side sets --cx-dx / --cx-dy. Off makes every duration 0, so nothing plays. */
@@ -107,3 +110,8 @@ h1, h2, h3, h4, h5, h6, p { margin: 0; }
    bits-ui measures the unzoomed wrapper, so the heights it allows and the anchor widths it sets are divided by the zoom. */
 .cx-surface, .cx-tip, .cx-dialog { zoom: var(--ui-zoom, 1); }
 .cx-surface { max-height: calc(var(--bits-floating-available-height, 100vh) / var(--ui-zoom, 1)); overflow: auto; }
+
+/* Rows of the short issue lists (Today, Waiting, Tickler...) show the j/k focus and the x selection like a view row. */
+[data-row][data-selected] { background: var(--selection); }
+[data-row][aria-current='true'] { box-shadow: inset 3px 0 0 var(--signal); background: var(--active); }
+[data-row][aria-current='true'][data-selected] { background: var(--selection); }

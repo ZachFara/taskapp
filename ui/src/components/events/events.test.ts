@@ -1,3 +1,4 @@
+import { undoToast } from '../undoState.svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { setApi, type Api } from '../../lib/api';
@@ -40,6 +41,7 @@ async function type(label: string, value: string) {
   const el = field(label);
   el.value = value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); // date fields commit on blur
   await settle();
 }
 
@@ -66,7 +68,7 @@ describe('Events page', () => {
     const days = [...document.querySelectorAll('[data-day]')].map((d) => d.getAttribute('data-day'));
     expect(days).toEqual(['2026-12-01']);
     expect(document.querySelectorAll('[data-day="2026-12-01"] [data-event]').length).toBe(2);
-    expect(document.body.textContent).toContain('09:30');
+    expect(document.body.textContent).toContain('9:30 AM');
     expect(document.querySelector('[data-day="2026-11-01"]')).toBeNull();
     button('Past (1)').click();
     await settle();
@@ -92,7 +94,7 @@ describe('Event page', () => {
     const e = await api.events.create(input('Demo', '2026-12-02T14:00:00', { ends_at: '2026-12-02T15:00:00' }));
     await api.events.link(e.id, issue.id);
     await show(EventPage, { params: { id: String(e.id) } });
-    expect(document.body.textContent).toContain('14:00 to 15:00');
+    expect(document.body.textContent).toContain('2:00 PM to 3:00 PM');
     expect(document.body.textContent).toContain('Prepare slides');
     document.querySelector<HTMLButtonElement>(`[aria-label="Unlink ${issue.key}"]`)!.click();
     await settle();
@@ -137,6 +139,8 @@ describe('Events section of an issue', () => {
     window.dispatchEvent(new CustomEvent('command:event.delete'));
     await settle();
     expect(await api.events.list(null, null)).toEqual([]);
+    expect(undoToast.items.map((m) => m.label)).toContain('Deleted Launch');
+    expect(undoToast.items.find((m) => m.label === 'Deleted Launch')?.action?.text).toBe('Undo');
   });
 
   it('lists the linked events and removes one', async () => {

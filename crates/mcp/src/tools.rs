@@ -2,23 +2,24 @@
 
 use std::{path::PathBuf, sync::Arc};
 
+use crate::{everyday, find, names, planning, reach, schema};
 use chrono::{DateTime, NaiveDate, Utc};
 use rmcp::model::Tool;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 use taskapp_core::{
-    ChangeSource, Db, EventInput, Issue, IssuePatch, NewIssue, PinKind, Project, PropertyDef,
-    PropertyKind, Relation, RelationKind, SelectOption, StatusCategory, TemplateInput, ViewDef,
-    backup, comments, cycles, events, history, import, insights, issues, labels, pins,
-    project_statuses, projects, properties, relations, search, statuses, templates, undo,
-    view_templates, views, workspace,
+    AttachmentData, AttachmentId, ChangeSource, Db, EventInput, Issue, IssuePatch, NewIssue,
+    Project, PropertyDef, PropertyKind, Relation, RelationKind, SelectOption, StatusCategory,
+    TemplateInput, ViewDef, attachments, backup, comments, cycles, events, history, import,
+    insights, issues, labels, pins, project_statuses, projects, properties, relations, search,
+    statuses, templates, undo, view_templates, views, workspace,
 };
 
-type Res<T> = Result<T, String>;
+pub(crate) type Res<T> = Result<T, String>;
 
 /// Name, description, required arguments. Writes use the agent source, or the migration source when
 /// the call passes `migration: true`.
-type Row = (&'static str, &'static str, &'static [&'static str]);
+pub(crate) type Row = (&'static str, &'static str, &'static [&'static str]);
 
 const TOOLS: &[Row] = &[
     (
@@ -33,12 +34,12 @@ const TOOLS: &[Row] = &[
     ),
     (
         "get_issue",
-        "One issue by key with its relations, comments and children. Args: key.",
+        "One issue by key with its relations, comments and children, plus the images pasted into its description and comments. Args: key.",
         &["key"],
     ),
     (
         "create_issue",
-        "Create an issue. Args mirror NewIssue (title, status_id, priority, due as {\"Date\":\"2026-01-10\"}, properties incl. linear_id, created_at, completed_at for migrated history); migration: true records the Migration source. Does not touch Linear.",
+        "Create an issue. Args mirror NewIssue (title, status_id, project_id, cycle_id, milestone_id, label_ids: ids or names, priority, due as {\"Date\":\"2026-01-10\"}, properties incl. linear_id, created_at, completed_at for migrated history); migration: true records the Migration source. Does not touch Linear.",
         &["title"],
     ),
     (
@@ -112,7 +113,7 @@ const TOOLS: &[Row] = &[
     ),
     (
         "create_milestone",
-        "Add a milestone to a project. Args: project_id, name, target_date (optional).",
+        "Add a milestone to a project. Args: project_id (id, name or slug), name, target_date (optional).",
         &["project_id", "name"],
     ),
     ("list_cycles", "List cycles.", &[]),
@@ -143,12 +144,6 @@ const TOOLS: &[Row] = &[
         &["name", "color"],
     ),
     ("list_pins", "List pinned items.", &[]),
-    (
-        "pin",
-        "Pin something. Args: kind (Issue, Project, View, Cycle, Note, Url), target, title (optional).",
-        &["kind", "target"],
-    ),
-    ("unpin", "Remove a pin. Args: id.", &["id"]),
     (
         "update_project",
         "Change a project, including doc_link. Args: id plus any of name, description, doc_link, start_date, target_date (null clears), status_id, priority (0 none, 1 urgent, 2 high, 3 medium, 4 low), label_ids (the full list), properties (the full map of custom values).",
@@ -238,13 +233,13 @@ const TOOLS: &[Row] = &[
     ),
     (
         "undo",
-        "Undo the newest step (one tool call, however many issues it touched). Refuses when something changed since.",
+        "Undo the newest AI step (one tool call or CLI command, however many issues it touched); the owner's own steps in the app are never undone here. Refuses when something changed since.",
         &[],
     ),
-    ("redo", "Redo the step most recently undone.", &[]),
+    ("redo", "Redo the AI step most recently undone.", &[]),
     (
         "undo_status",
-        "Labels of the steps undo and redo would act on, or null.",
+        "Labels of the AI steps undo and redo would act on, or null.",
         &[],
     ),
     (
@@ -259,25 +254,40 @@ const TOOLS: &[Row] = &[
     ),
 ];
 
+/// Every area's table. A new area is a file with its own `TOOLS`, `ARGS` and `call`, listed here and in `route`.
+const AREAS: &[&[Row]] = &[
+    TOOLS,
+    find::TOOLS,
+    reach::TOOLS,
+    everyday::TOOLS,
+    planning::TOOLS,
+];
+
+fn row(name: &str) -> Option<&'static Row> {
+    AREAS.iter().flat_map(|t| t.iter()).find(|t| t.0 == name)
+}
+
+fn in_area(area: &[Row], name: &str) -> bool {
+    area.iter().any(|t| t.0 == name)
+}
+
 pub fn definitions() -> Vec<Tool> {
-    TOOLS
+    AREAS
         .iter()
+        .flat_map(|t| t.iter())
         .map(|(name, desc, required)| {
-            let mut schema = Map::new();
-            schema.insert("type".into(), json!("object"));
-            schema.insert("required".into(), json!(required));
-            Tool::new(*name, *desc, Arc::new(schema))
+            Tool::new(*name, *desc, Arc::new(schema::input_schema(name, required)))
         })
         .collect()
 }
 
 pub struct Server {
-    db: Db,
-    backup_dir: PathBuf,
+    pub(crate) db: Db,
+    pub(crate) backup_dir: PathBuf,
 }
 
 /// The core error text already carries its kind (`invalid: ...`, `not found: ...`).
-fn ce(e: &taskapp_core::Error) -> String {
+pub(crate) fn ce(e: &taskapp_core::Error) -> String {
     e.to_string()
 }
 
@@ -295,6 +305,9 @@ const ARG_NAMES: &[&str] = &[
     "end_date",
     "ends_at",
     "from",
+    "from_key",
+    "position",
+    "to_key",
     "icon",
     "id",
     "items",
@@ -344,11 +357,21 @@ fn unknown_arg<'a>(name: &str, args: &'a Value) -> Option<&'a str> {
     }
     args.as_object()?
         .keys()
-        .find(|k| !ARG_NAMES.contains(&k.as_str()))
+        .find(|k| {
+            ![
+                ARG_NAMES,
+                find::ARGS,
+                reach::ARGS,
+                everyday::ARGS,
+                planning::ARGS,
+            ]
+            .concat()
+            .contains(&k.as_str())
+        })
         .map(String::as_str)
 }
 
-fn arg<T: DeserializeOwned>(a: &Value, k: &str) -> Res<T> {
+pub(crate) fn arg<T: DeserializeOwned>(a: &Value, k: &str) -> Res<T> {
     serde_json::from_value(a.get(k).cloned().unwrap_or(Value::Null))
         .map_err(|e| format!("invalid: argument `{k}`: {e}"))
 }
@@ -362,18 +385,18 @@ fn without<T: DeserializeOwned>(a: &Value, skip: &[&str]) -> Res<T> {
     serde_json::from_value(a).map_err(|e| format!("invalid: arguments: {e}"))
 }
 
-fn opt<T: DeserializeOwned>(a: &Value, k: &str) -> Res<Option<T>> {
+pub(crate) fn opt<T: DeserializeOwned>(a: &Value, k: &str) -> Res<Option<T>> {
     match a.get(k) {
         None | Some(Value::Null) => Ok(None),
         Some(_) => arg(a, k).map(Some),
     }
 }
 
-fn ok<T: Serialize>(v: &T) -> Res<Value> {
+pub(crate) fn ok<T: Serialize>(v: &T) -> Res<Value> {
     serde_json::to_value(v).map_err(|e| e.to_string())
 }
 
-fn src(a: &Value) -> ChangeSource {
+pub(crate) fn src(a: &Value) -> ChangeSource {
     if a.get("migration") == Some(&Value::Bool(true)) {
         ChangeSource::Migration
     } else {
@@ -386,8 +409,9 @@ impl Server {
         Server { db, backup_dir }
     }
 
-    pub async fn call(&self, name: &str, args: Value) -> Res<Value> {
-        let Some((_, _, required)) = TOOLS.iter().find(|t| t.0 == name) else {
+    pub async fn call(&self, name: &str, mut args: Value) -> Res<Value> {
+        schema::coerce(name, &mut args);
+        let Some((_, _, required)) = row(name) else {
             return Err(format!("unknown tool `{name}`"));
         };
         if let Some(missing) = required.iter().find(|k| args.get(**k).is_none()) {
@@ -396,20 +420,53 @@ impl Server {
         if let Some(bad) = unknown_arg(name, &args) {
             return Err(format!("invalid: unknown argument `{bad}` for {name}"));
         }
+        // api_call takes ids only, exactly as `taskapp api call` does.
+        let args = if name == "api_call" {
+            args
+        } else {
+            names::resolve(&self.db, name, args)
+                .await
+                .map_err(|e| ce(&e))?
+        };
         // One tool call is one undoable step.
         // import_apply names its own step ("Import N issues"), which a wrapping step would override.
         if name == "import_apply" {
             return self.route(name, &args).await;
         }
-        let routed = history::step(name, async { Ok(self.route(name, &args).await) }).await;
+        // An api_call step is named for the operation it ran.
+        let label = match args.get("name").and_then(Value::as_str) {
+            Some(op) if name == "api_call" => op,
+            _ => name,
+        };
+        let routed = history::step(label, async { Ok(self.area(name, &args).await) }).await;
         routed.unwrap_or_else(|e| Err(ce(&e)))
+    }
+
+    async fn area(&self, name: &str, args: &Value) -> Res<Value> {
+        if in_area(find::TOOLS, name) {
+            find::call(self, name, args).await
+        } else if in_area(reach::TOOLS, name) {
+            reach::call(self, name, args).await
+        } else if in_area(everyday::TOOLS, name) {
+            everyday::call(self, name, args).await
+        } else if in_area(planning::TOOLS, name) {
+            planning::call(self, name, args).await
+        } else {
+            self.route(name, args).await
+        }
     }
 
     async fn route(&self, name: &str, args: &Value) -> Res<Value> {
         match name {
-            "undo" => ok(&undo::undo(&self.db).await.map_err(|e| ce(&e))?),
-            "redo" => ok(&undo::redo(&self.db).await.map_err(|e| ce(&e))?),
-            "undo_status" => ok(&undo::undo_status(&self.db).await.map_err(|e| ce(&e))?),
+            "undo" => ok(&undo::undo_for(&self.db, ChangeSource::Agent)
+                .await
+                .map_err(|e| ce(&e))?),
+            "redo" => ok(&undo::redo_for(&self.db, ChangeSource::Agent)
+                .await
+                .map_err(|e| ce(&e))?),
+            "undo_status" => ok(&undo::undo_status_for(&self.db, ChangeSource::Agent)
+                .await
+                .map_err(|e| ce(&e))?),
             "list_project_statuses" => {
                 ok(&project_statuses::list(&self.db).await.map_err(|e| ce(&e))?)
             }
@@ -459,12 +516,12 @@ impl Server {
         ok(&done.map_err(|e| ce(&e))?)
     }
 
-    async fn snapshot(&self, reason: &str) -> Res<()> {
+    pub(crate) async fn snapshot(&self, reason: &str) -> Res<()> {
         let done = backup::snapshot(&self.db, &self.backup_dir, reason).await;
         done.map(|_| ()).map_err(|e| ce(&e))
     }
 
-    async fn issue_by_key(&self, a: &Value, k: &str) -> Res<Issue> {
+    pub(crate) async fn issue_by_key(&self, a: &Value, k: &str) -> Res<Issue> {
         issues::get_by_key(&self.db, &arg::<String>(a, k)?)
             .await
             .map_err(|e| ce(&e))
@@ -553,17 +610,6 @@ impl Server {
         ok(&made.map_err(|e| ce(&e))?)
     }
 
-    async fn pin(&self, a: &Value, s: ChangeSource) -> Res<Value> {
-        let (kind, target) = (arg::<PinKind>(a, "kind")?, arg::<String>(a, "target")?);
-        if matches!(kind, PinKind::Issue) {
-            issues::get_by_key(&self.db, &target)
-                .await
-                .map_err(|e| ce(&e))?;
-        }
-        let made = pins::pin_as(&self.db, s, kind, &target, opt(a, "title")?).await;
-        ok(&made.map_err(|e| ce(&e))?)
-    }
-
     async fn history(&self, a: &Value) -> Res<Value> {
         let issue = self.issue_by_key(a, "key").await?;
         let log = history::list_for(&self.db, "issue", &issue.id.0.to_string()).await;
@@ -592,6 +638,37 @@ impl Server {
         let notes = comments::list(db, issue.id).await.map_err(|e| ce(&e))?;
         let kids = issues::children(db, issue.id).await.map_err(|e| ce(&e))?;
         Ok(json!({ "issue": issue, "relations": rels, "comments": notes, "children": kids }))
+    }
+
+    /// The images a `get_issue` or `get_project` result's description and comments point at with `(attachment:<id>)`.
+    /// One whose file is gone is left out; its reference is still in the text.
+    pub async fn images(&self, got: &Value) -> Vec<AttachmentData> {
+        let texts = [&got["issue"]["description"], &got["project"]["description"]]
+            .into_iter()
+            .chain(
+                got["comments"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|c| &c["body"]),
+            );
+        let mut ids = Vec::new();
+        for text in texts.filter_map(Value::as_str) {
+            for rest in text.split("(attachment:").skip(1) {
+                if let Some(Ok(id)) = rest.split(')').next().map(str::parse::<i64>)
+                    && !ids.contains(&id)
+                {
+                    ids.push(id);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for id in ids {
+            if let Ok(img) = attachments::get(&self.db, AttachmentId(id)).await {
+                out.push(img);
+            }
+        }
+        out
     }
 
     async fn relation(&self, a: &Value) -> Res<Relation> {
@@ -838,14 +915,7 @@ impl Server {
                     .await
                     .map_err(|e| ce(&e))?)
             }
-            "list_pins" => ok(&pins::list_resolved(db).await.map_err(|e| ce(&e))?),
-            "pin" => self.pin(a, s).await,
-            _ => {
-                pins::unpin_as(db, s, arg(a, "id")?)
-                    .await
-                    .map_err(|e| ce(&e))?;
-                Ok(json!({ "ok": true }))
-            }
+            _ => ok(&pins::list_resolved(db).await.map_err(|e| ce(&e))?),
         }
     }
 
@@ -889,5 +959,27 @@ impl Server {
         ok(&projects::update(&self.db, project, src(a))
             .await
             .map_err(|e| ce(&e))?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every property a schema publishes is an argument the server accepts, so the two lists cannot drift.
+    #[test]
+    fn published_properties_are_accepted_arguments() {
+        let mut refused = vec![];
+        for t in definitions() {
+            let props = t.input_schema["properties"]
+                .as_object()
+                .expect("properties");
+            for k in props.keys() {
+                if unknown_arg(&t.name, &json!({ k.as_str(): null })).is_some() {
+                    refused.push(format!("{}.{k}", t.name));
+                }
+            }
+        }
+        assert!(refused.is_empty(), "{refused:?}");
     }
 }

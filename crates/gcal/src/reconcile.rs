@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet};
 use chrono::{Duration, Utc};
 use sqlx::Row;
 use taskapp_core::{
-    Db, Error, Layout, Result, SyncState, ViewDef, blocks, events, projects, settings, statuses,
-    views,
+    Db, Error, Layout, Result, SyncState, ViewDef, blocks, events, labels, projects, settings,
+    statuses, views,
 };
 
 use crate::{
@@ -211,16 +211,29 @@ async fn desired(db: &Db) -> Result<Vec<DesiredEvent>> {
     let tz: String = settings::get(db, "timezone")
         .await?
         .unwrap_or_else(|| "UTC".into());
-    let prefix: String = settings::get(db, "issue_prefix")
+    let leave_out: Vec<String> = settings::get(db, "gcal_digest_leave_out")
         .await?
-        .unwrap_or_else(|| "ABC".into());
+        .unwrap_or_else(|| {
+            ["For AI", "Someday", "Consideration"]
+                .map(String::from)
+                .to_vec()
+        });
+    let labels = labels::list(db).await?;
+    let today = Utc::now()
+        .with_timezone(&tz.parse().unwrap_or(chrono_tz::UTC))
+        .date_naive();
+    let rules = planner::DigestRules {
+        labels: &labels,
+        leave_out: &leave_out,
+        today,
+    };
     let mut out = planner::desired(
         &issues,
         &statuses::list(db).await?,
         &projects::list(db).await?,
         &blocks,
         &tz,
-        &prefix,
+        &rules,
     );
     let (from, to) = (from.date_naive(), to.date_naive());
     out.extend(planner::event_events(

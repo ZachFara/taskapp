@@ -1,11 +1,6 @@
 //! `taskapp forecast`: when the open issues of a project or cycle are likely done.
 
-use serde_json::json;
-use taskapp_core::{
-    Db, Error, FieldRef, Filter, FixedField, Forecast, ForecastQuery, Op, Result, forecast,
-};
-
-use crate::references;
+use taskapp_core::{Db, Error, Forecast, Result, review};
 
 #[derive(clap::Args)]
 pub struct ForecastArgs {
@@ -33,17 +28,7 @@ pub fn text(f: &Forecast) -> String {
 }
 
 pub async fn print(db: &Db, args: &ForecastArgs, json: bool) -> Result<()> {
-    let project = references::project(db, args.project.as_deref()).await?;
-    let cycle = references::cycle(db, args.cycle.as_deref()).await?;
-    let q = ForecastQuery {
-        filter: project.map(|p| Filter::Cond {
-            field: FieldRef::Fixed(FixedField::Project),
-            op: Op::In,
-            value: json!([p.0]),
-        }),
-        cycle,
-    };
-    let f = forecast::forecast_for(db, q).await?;
+    let f = review::forecast_for_names(db, args.project.as_deref(), args.cycle.as_deref()).await?;
     if json {
         let v = serde_json::to_value(&f).map_err(|e| Error::Invalid(e.to_string()))?;
         println!("{v}");

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { uiZoom } from '../lib/zoom';
+  import { selection } from '../lib/selection.svelte';
   import RowDialogHost from './RowDialogHost.svelte';
   import ShutdownPanel from './ShutdownPanel.svelte';
   import type { Snippet } from 'svelte';
@@ -6,8 +8,6 @@
   import { cubicOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';
   import { navigate } from '../app/routes';
-  import { api } from '../lib/api';
-  import type { SyncStatus } from '../lib/bindings';
   import { shortcutFor } from '../lib/commands';
   import { refreshAll } from '../lib/stores.svelte';
     import Contour from '../ui/Contour.svelte';
@@ -16,6 +16,7 @@
   import Kbd from '../ui/Kbd.svelte';
   import Tooltip from '../ui/Tooltip.svelte';
   import Splitter from './Splitter.svelte';
+  import SyncButton from './SyncButton.svelte';
   import { clampWidth, readFlag, readWidth, writeFlag, writeWidth } from '../lib/paneSize';
   import '../lib/interfaceSize.svelte'; // applies the saved interface size before the first paint
   import { ms, replay } from '../lib/motion.svelte'; // also applies the saved animation speed before the first paint
@@ -33,11 +34,6 @@
     focus = false,
   }: { sidebar?: Snippet; tabBar?: Snippet; panel?: Snippet; children: Snippet; crumb?: { label: string; href?: string }[]; panelOpen?: boolean; onsearch?: () => void; route?: string; focus?: boolean } = $props();
 
-  let sync = $state<SyncStatus | null>(null);
-  const syncError = $derived(
-    sync ? Object.values(sync).map((s) => (s === 'Off' ? undefined : s?.Error?.message)).find((m) => m !== undefined) : undefined,
-  );
-
   // Sidebar and panel widths are per device; the commands below are the keys and the menu entries for them.
   const SIDE = { key: 'cairn.sidebarWidth', def: 232, min: 180, max: 360 };
   const PANEL = { key: 'cairn.panelWidth', def: 380, min: 280 };
@@ -47,7 +43,6 @@
   let collapsed = $state(readFlag(COLLAPSED));
   let side: HTMLElement;
   // Widths are CSS px. Pointer positions are visual px, so they are divided by the interface zoom.
-  const zoom = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1;
   const sideWidth = () => sideW ?? (parseFloat(getComputedStyle(side).getPropertyValue('--sidebar-w')) || SIDE.def);
   let sheet: HTMLElement;
   let panelEl: HTMLElement;
@@ -75,7 +70,6 @@
 
   onMount(() => {
     void refreshAll().catch(() => {});
-    void api.sync.status().then((s) => (sync = s)).catch(() => {});
     const on = (type: string, fn: () => void) => {
       addEventListener(type, fn);
       return () => removeEventListener(type, fn);
@@ -96,6 +90,8 @@
   });
 
   // The legend is read from the registry, so a rebound key or a new command shows up without touching this list.
+  // Row keys are advertised only while the page shows rows they can act on.
+  const rowKeys = ['move', 'select', 'open', 'status'];
   const legend: [string[], string][] = [
     [['move.down', 'move.up'], 'move'],
     [['select.toggle'], 'select'],
@@ -105,6 +101,7 @@
   ];
   const hints = $derived(
     legend
+      .filter(([, text]) => !rowKeys.includes(text) || selection.columns.some((c) => c.length))
       .map(([ids, text]) => ({ text, keys: ids.map((id) => shortcutFor(id)).filter((k): k is string => !!k) }))
       .filter((h) => h.keys.length),
   );
@@ -141,7 +138,7 @@
   </header>
   <aside class="sidebar" bind:this={side} hidden={collapsed || focus}>
     {@render sidebar?.()}
-    <div class="edge side"><Splitter label="Resize sidebar" clamp={clampSide} fromPointer={(x) => x / zoom()} onchange={setSide} onreset={() => setSide(null)} /></div>
+    <div class="edge side"><Splitter label="Resize sidebar" clamp={clampSide} fromPointer={(x) => x / uiZoom()} onchange={setSide} onreset={() => setSide(null)} /></div>
   </aside>
   <div class="sheet" bind:this={sheet} data-panel={panelOpen ? '' : undefined}>
     <div class="main">
@@ -153,19 +150,13 @@
         {#each hints as h (h.text)}
           <span><Kbd keys={h.keys} />{h.text}</span>
         {/each}
-        <span class="sync">
-          {#if syncError !== undefined}
-            <span class="dot error" role="status" aria-label={syncError}></span> {syncError}
-          {:else}
-            <span class="dot"></span> Sync ok
-          {/if}
-        </span>
+        <span class="sync"><SyncButton /></span>
       </footer>
     </div>
     {#if panelOpen}
       <aside class="panel" in:fly={{ x: 40, duration: ms('--dur-3'), easing: cubicOut }} out:fly={{ x: 40, duration: ms('--dur-out') }} bind:this={panelEl} style:--panel-w={panelW === null ? null : `${panelW}px`}>
         <div class="edge panel-edge">
-          <Splitter label="Resize panel" clamp={clampPanel} fromPointer={(x) => (sheet.getBoundingClientRect().right - x) / zoom()} onchange={setPanel} onreset={() => setPanel(null)} />
+          <Splitter label="Resize panel" clamp={clampPanel} fromPointer={(x) => (sheet.getBoundingClientRect().right - x) / uiZoom()} onchange={setPanel} onreset={() => setPanel(null)} />
         </div>
         <div class="contour" aria-hidden="true"><Contour rings={11} size={380} /></div>
         <div class="body">{@render panel?.()}</div>
@@ -211,8 +202,6 @@
   .legend { flex: none; display: flex; align-items: center; gap: var(--s-7); height: var(--row-h); padding: 0 var(--s-7); background: var(--raised); color: var(--muted); font-size: var(--fs-sm); }
   .legend > span { display: inline-flex; align-items: center; gap: var(--s-3); white-space: nowrap; }
   .sync { margin-left: auto; }
-  .dot { width: var(--s-4); height: var(--s-4); border-radius: var(--r-round); background: var(--positive); }
-  .dot.error { background: var(--signal); }
   .panel { position: relative; flex: none; width: var(--panel-w); min-height: 0; display: flex; flex-direction: column; background: var(--raised); border-left: 1px solid var(--border); overflow: hidden; }
   /* The panel moves by transform (fly), not width: the list beside it keeps its layout, and dims a little. */
   .main { transition: opacity var(--dur-3) var(--ease); }
@@ -227,4 +216,6 @@
   .edge.side { right: 0; }
   .edge.panel-edge { left: calc(var(--s-2) * -1); }
   .brand { overflow: hidden; }
+  /* The frame is chrome, not content: no selecting its text. Page content stays selectable. */
+  .brand, .topbar, .sidebar, .legend { user-select: none; -webkit-user-select: none; }
 </style>

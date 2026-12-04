@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateCommit } from '../../lib/dateCommit';
   import { onMount, tick, untrack } from 'svelte';
   import type { FieldRef, FixedField, Issue, IssuePatch, PropertyKind, SavedView, StatusCategory, Value } from '../../lib/bindings';
   import { selection } from '../../lib/selection.svelte';
@@ -52,6 +53,7 @@
     Key: { label: 'Key', kind: 'Read' }, Milestone: { label: 'Milestone', kind: 'Read' }, Cycle: { label: 'Cycle', kind: 'Read' },
     Parent: { label: 'Parent', kind: 'Read' }, SubIssueProgress: { label: 'Sub-issues', kind: 'Read' }, Checklist: { label: 'Checklist', kind: 'Read' }, RelationCount: { label: 'Relations', kind: 'Read' },
     CommentCount: { label: 'Comments', kind: 'Read' }, CreatedAt: { label: 'Created', kind: 'Read' }, UpdatedAt: { label: 'Updated', kind: 'Read' },
+    CreatedBy: { label: 'Created by', kind: 'Read' }, ChangedBy: { label: 'Changed by', kind: 'Read' },
   };
   // A view with no columns of its own shows these.
   const DEFAULT: FieldRef[] = ['Priority', 'Title', 'Status', 'Project', 'Label', 'DueDate', 'Estimate', 'Checklist'].map((f) => ({ Fixed: f as FixedField }));
@@ -509,7 +511,7 @@
                         {:else if col.kind === 'Select'}
                           <Select label={col.label} items={optionsOf(col.kind, col.ref)} bind:value={draft} />
                         {:else if col.kind === 'Date'}
-                          <TextInput label={col.label} type="date" bind:value={draft} invalid={error !== null} />
+                          <span style="display: contents" use:dateCommit={(v) => (draft = v)}><TextInput label={col.label} type="date" value={draft} invalid={error !== null} /></span>
                         {:else if col.kind === 'Number'}
                           <TextInput label={col.label} bind:value={draft} invalid={error !== null} />
                         {:else}
@@ -554,6 +556,7 @@
   thead [data-sticky] { z-index: calc(var(--z-sticky) + 1); }
   .trig { display: inline-flex; }
   .due[data-overdue] { color: var(--signal); font-weight: 700; }
+  .due[data-overdue]::before { content: 'Overdue '; }
   th.num { text-align: end; }
   .loading {
     display: grid;

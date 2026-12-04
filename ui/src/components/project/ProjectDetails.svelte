@@ -75,6 +75,6 @@
 </section>
 
 <style>
-  .plate { display: grid; align-content: start; max-width: 28rem; }
+  .plate { display: grid; align-content: start; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); column-gap: var(--s-8); }
   .none { color: var(--muted); font-weight: 400; }
 </style>

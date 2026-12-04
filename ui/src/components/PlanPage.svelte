@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { publishRows, rowState } from '../lib/selection.svelte';
+  import { dateCommit } from '../lib/dateCommit';
+  import { cssDelta, cssPoint } from '../lib/zoom';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { Event, Issue, Status } from '../lib/bindings';
@@ -28,6 +31,7 @@
 
   const days = $derived([today, addDays(today, 1)]);
   const groups = $derived(candidates(issues, statuses, nextIds, today, tz));
+  publishRows(() => groups.flatMap((g) => g.issues.map((i) => i.id)));
   const issueOf = (id: number) => issues.find((i) => i.id === id);
   const isDone = (id: number) => issueOf(id)?.completed_at != null;
   const onDay = (day: string) => events.filter((e) => !e.all_day && e.starts_at.slice(0, 10) === day);
@@ -107,7 +111,7 @@
     if (!pending) return;
     if (!drag && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < 4) return;
     drag = pending;
-    ghost = { x: e.clientX, y: e.clientY, text: drag.kind === 'new' ? `${drag.issue.key} ${drag.issue.title}` : drag.event.title };
+    ghost = { x: cssDelta(e.clientX), y: cssDelta(e.clientY), text: drag.kind === 'new' ? `${drag.issue.key} ${drag.issue.title}` : drag.event.title };
   }
   const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), stop());
   function up(e: PointerEvent) {
@@ -122,7 +126,7 @@
     if (!col) return;
     const r = col.getBoundingClientRect();
     const day = col.dataset.day!;
-    const at = minuteAt(e.clientY - r.top - (d.kind === 'move' ? d.grab : 0), r.height);
+    const at = minuteAt(cssPoint(e.clientY) - r.top - (d.kind === 'move' ? d.grab : 0), r.height);
     if (d.kind === 'new') void create(d.issue, day, at, lengthFor(d.issue));
     else {
       const from = minutesOf(d.event.starts_at);
@@ -202,7 +206,7 @@
         <h3>{g.label}</h3>
         <ul>
           {#each g.issues as i (i.id)}
-            <li>
+            <li data-key={i.key} {...rowState(i.id)}>
               <button class="cand" class:on={picked === i.id} aria-pressed={picked === i.id} data-issue={i.id} onpointerdown={(e) => e.button === 0 && begin({ kind: 'new', issue: i, x: e.clientX, y: e.clientY })} onclick={() => (picked = picked === i.id ? null : i.id)}>
                 <span class="key">{i.key}</span> <span class="t">{i.title}</span>
               </button>
@@ -224,7 +228,7 @@
             {#if isBlock(e)}
               <div class="block" class:sel={selected === e.id} class:done={e.issue_ids.every(isDone)} data-event={e.id} role="button" tabindex="0" aria-label={`${e.title}, ${clock(from)} to ${clock(to)}`}
                 style:top={pxTop(from)} style:height={`calc(${Math.max(1, (to - from) / STEP)} * var(--plan-slot))`}
-                onpointerdown={(ev) => ev.button === 0 && begin({ kind: 'move', event: e, grab: ev.clientY - ev.currentTarget.getBoundingClientRect().top, x: ev.clientX, y: ev.clientY })}
+                onpointerdown={(ev) => ev.button === 0 && begin({ kind: 'move', event: e, grab: cssPoint(ev.clientY) - ev.currentTarget.getBoundingClientRect().top, x: ev.clientX, y: ev.clientY })}
                 onclick={() => (selected = e.id)} onkeydown={(ev) => ev.key === 'Enter' && (selected = e.id)}>
                 <span class="when">{clock(from)}</span> <span class="t">{e.title}</span>
                 <button class="x" aria-label={`Remove ${e.title}`} onpointerdown={(ev) => ev.stopPropagation()} onclick={(ev) => (ev.stopPropagation(), void remove(e))}>×</button>
@@ -247,7 +251,7 @@
   {#snippet children()}
     <div class="fields">
       {#if !editing}<label class="field"><span>Issue</span><Select bind:value={fIssue} items={choices} label="Issue" placeholder="Pick an issue" /></label>{/if}
-      <label class="field"><span>Day</span><TextInput bind:value={fDay} label="Day" type="date" /></label>
+      <label class="field"><span>Day</span><span style="display: contents" use:dateCommit={(v) => (fDay = v)}><TextInput value={fDay} label="Day" type="date" /></span></label>
       <label class="field"><span>Start</span><TextInput bind:value={fStart} label="Start" type="time" step="900" /></label>
       <label class="field"><span>Length in minutes</span><TextInput bind:value={fLength} label="Length in minutes" type="number" step="15" min="15" /></label>
       {#if error}<p role="alert" class="error">{error}</p>{/if}
@@ -268,7 +272,7 @@
   .cand { display: flex; gap: var(--s-4); width: 100%; min-height: var(--row-h); align-items: center; padding: 0 var(--s-4); border: 1px solid transparent; border-radius: var(--r-ctl); background: none; color: inherit; text-align: left; cursor: grab; touch-action: none; }
   .cand:hover, .cand.on { background: var(--active); }
   .cand.on { border-color: var(--border); }
-  .key { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .key { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .col { position: relative; border: 1px solid var(--border); border-radius: var(--r-ctl); user-select: none; }
   .col.over { background: var(--active); }

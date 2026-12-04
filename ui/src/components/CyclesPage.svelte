@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { dateCommit } from '../lib/dateCommit';
+  import { plural } from '../lib/plural';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { Cycle, Issue, Placement, SavedView, Status, ViewFolder } from '../lib/bindings';
@@ -190,7 +192,7 @@
                     <span class="meter" role="progressbar" aria-label="Progress" aria-valuenow={c.done} aria-valuemax={c.total}><span class="fill" style:width={`${c.total ? (c.done / c.total) * 100 : 0}%`}></span></span>
                     {#if charts && group.band === 'past'}<CycleSpark cycleId={c.id} name={title(c)} />{/if}
                     <span class="progress">{c.done} of {c.total} done</span>
-                    {#if group.band === 'current'}<span class="left">{daysLeft(c)} days left</span>{/if}
+                    {#if group.band === 'current'}<span class="left">{plural(daysLeft(c), 'day')} left</span>{/if}
                   </ListRow></span>
                   </RowActions>
                   {#if group.band === 'current' && next}
@@ -214,8 +216,8 @@
 <Dialog bind:open={creating} title="New cycle">
   {#snippet children()}
     <TextInput bind:value={name} label="Cycle name" placeholder="Name (optional)" />
-    <TextInput bind:value={start} label="Start date" type="date" />
-    <TextInput bind:value={end} label="End date" type="date" />
+    <span style="display: contents" use:dateCommit={(v) => (start = v)}><TextInput value={start} label="Start date" type="date" /></span>
+    <span style="display: contents" use:dateCommit={(v) => (end = v)}><TextInput value={end} label="End date" type="date" /></span>
   {/snippet}
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (creating = false)}>Cancel</Button>

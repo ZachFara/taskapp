@@ -24,11 +24,14 @@
   {#each bars as b, i (i)}
     <rect x={b.x} y={b.y} width="3" height={b.h} rx=".6" class:on={i < shown} />
   {/each}
+  {#if n === 4}<path class="bang" d="M3.5 1.5v4.5M3.5 8v.1" />{/if}
 </svg>
 
 <style>
   .glyph { flex: none; display: block; color: var(--ink); }
   .urgent { color: var(--signal); }
+  /* Urgent is the High bars plus a mark, so it never relies on colour alone. */
+  .bang { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; fill: none; }
   rect { fill: currentColor; opacity: 0.25; }
   rect.on { opacity: 1; }
 </style>
