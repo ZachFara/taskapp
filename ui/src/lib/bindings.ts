@@ -2093,6 +2093,9 @@ export type ResolvedPin = {
 	archived: boolean,
 	/**  A UI route, or the external URL. */
 	route: string,
+	/**  The pinned view's, project's or cycle's saved icon and palette colour; `None` for the rest. */
+	icon: string | null,
+	color: string | null,
 };
 
 export type SavedView = {

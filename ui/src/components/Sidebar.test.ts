@@ -69,6 +69,16 @@ describe('Sidebar', () => {
     expect(names('[aria-label=Pinned]')).toEqual([]);
   });
 
+  it('pinned_view_shows_its_own_icon_and_colour', async () => {
+    const api = createMockApi({ ...seed, views: [{ ...seed.views[0], icon: 'icon:board', color: 'red' }, ...seed.views.slice(1)] });
+    await api.pins.pin('View', '1', null);
+    await api.pins.pin('Url', 'https://a.example', 'Docs');
+    await open(api);
+    const [view, url] = [...document.querySelectorAll('[aria-label=Pinned] a')];
+    expect(view.querySelector('.entity')?.getAttribute('data-color')).toBe('red');
+    expect(url.querySelector('.entity')).toBeNull();
+  });
+
   it('pinned_section_lists_and_reorders', async () => {
     const api = createMockApi(seed);
     await api.pins.pin('View', '1', 'One');

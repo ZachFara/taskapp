@@ -338,3 +338,34 @@ async fn an_issue_pin_with_another_prefix_is_refused() -> R {
     assert_eq!(pins::list_resolved(&db).await?.len(), 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn resolved_pins_carry_icon_and_colour() -> R {
+    let db = Db::open_in_memory().await?;
+    sqlx::query("INSERT INTO projects (slug, name, created_at, icon, color) VALUES ('home', 'Home', '2026-01-01T00:00:00Z', 'icon:star', 'teal')")
+        .execute(&db.pool)
+        .await?;
+    let view = first_view_id(&db).await?;
+    sqlx::query("UPDATE views SET icon = 'icon:board', color = 'red' WHERE id = ?")
+        .bind(view)
+        .execute(&db.pool)
+        .await?;
+    pins::pin(&db, PinKind::Project, "home", None).await?;
+    pins::pin(&db, PinKind::View, &view.to_string(), None).await?;
+    pins::pin(&db, PinKind::Url, "https://x.example", None).await?;
+    let look: Vec<_> = pins::list_resolved(&db)
+        .await?
+        .into_iter()
+        .map(|r| (r.icon, r.color))
+        .collect();
+    let s = |v: &str| Some(v.to_owned());
+    assert_eq!(
+        look,
+        vec![
+            (s("icon:star"), s("teal")),
+            (s("icon:board"), s("red")),
+            (None, None)
+        ]
+    );
+    Ok(())
+}
