@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use crate::{everyday, find, names, planning, reach};
+use crate::{everyday, find, names, planning, reach, schema};
 use chrono::{DateTime, NaiveDate, Utc};
 use rmcp::model::Tool;
 use serde::{Serialize, de::DeserializeOwned};
@@ -276,10 +276,7 @@ pub fn definitions() -> Vec<Tool> {
         .iter()
         .flat_map(|t| t.iter())
         .map(|(name, desc, required)| {
-            let mut schema = Map::new();
-            schema.insert("type".into(), json!("object"));
-            schema.insert("required".into(), json!(required));
-            Tool::new(*name, *desc, Arc::new(schema))
+            Tool::new(*name, *desc, Arc::new(schema::input_schema(name, required)))
         })
         .collect()
 }
@@ -308,6 +305,9 @@ const ARG_NAMES: &[&str] = &[
     "end_date",
     "ends_at",
     "from",
+    "from_key",
+    "position",
+    "to_key",
     "icon",
     "id",
     "items",
@@ -409,7 +409,8 @@ impl Server {
         Server { db, backup_dir }
     }
 
-    pub async fn call(&self, name: &str, args: Value) -> Res<Value> {
+    pub async fn call(&self, name: &str, mut args: Value) -> Res<Value> {
+        schema::coerce(name, &mut args);
         let Some((_, _, required)) = row(name) else {
             return Err(format!("unknown tool `{name}`"));
         };
@@ -958,5 +959,27 @@ impl Server {
         ok(&projects::update(&self.db, project, src(a))
             .await
             .map_err(|e| ce(&e))?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every property a schema publishes is an argument the server accepts, so the two lists cannot drift.
+    #[test]
+    fn published_properties_are_accepted_arguments() {
+        let mut refused = vec![];
+        for t in definitions() {
+            let props = t.input_schema["properties"]
+                .as_object()
+                .expect("properties");
+            for k in props.keys() {
+                if unknown_arg(&t.name, &json!({ k.as_str(): null })).is_some() {
+                    refused.push(format!("{}.{k}", t.name));
+                }
+            }
+        }
+        assert!(refused.is_empty(), "{refused:?}");
     }
 }
