@@ -22,5 +22,28 @@ fi
 chmod 755 "$dest"
 echo "Proof: installed taskapp-mcp SHA-256:"
 shasum -a 256 "$dest"
+
+# Claude Desktop: add a "cairn" server pointing here when there is none. An existing entry is left as it is (installers
+# add, never overwrite); the config is backed up beside itself before the one write.
+desktop="$HOME/Library/Application Support/Claude/claude_desktop_config.json"
+if [[ -f "$desktop" ]]; then
+  python3 - "$desktop" "$dest" <<'PY'
+import json, shutil, sys, time
+path, dest = sys.argv[1], sys.argv[2]
+cfg = json.load(open(path))
+servers = cfg.setdefault("mcpServers", {})
+now = servers.get("cairn")
+if now is None:
+    shutil.copy2(path, f"{path}.before-cairn-{time.strftime('%Y%m%d-%H%M%S')}")
+    servers["cairn"] = {"command": dest, "args": []}
+    json.dump(cfg, open(path, "w"), indent=2)
+    print("Claude Desktop: added the cairn server.")
+elif now.get("command") == dest:
+    print("Claude Desktop: cairn already points here.")
+else:
+    print(f"Claude Desktop: cairn points at {now.get('command')}, left as it is.")
+PY
+  echo "Quit and reopen Claude Desktop to load the new server."
+fi
 echo "Register it with Claude Code (it reads the app's own database):"
 echo "  claude mcp add --scope user cairn -- $dest"
