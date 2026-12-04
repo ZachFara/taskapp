@@ -198,7 +198,7 @@ issue has items (the Checklist field, on by default). `taskapp issue get` report
   workspace zone ("8 min ago", "Dec 1, 10:12 PM"; hover for seconds). Changes made in one step share a line. All / You /
   AI filters it; the newest 10 show, then Show older. CLI `history <key>`; MCP `get_history`.
 - **Comments.** Markdown, in the box under Activity: Comment or ⌘Enter sends; a failed save keeps the text.
-  CLI `comment add`; MCP `add_comment`.
+  CLI `comment add` and `comment list`; MCP `add_comment` and `list_comments`.
 
 ### Archive
 
@@ -1245,6 +1245,7 @@ Calendar sign-in/listing, Reminders listing, immediate sync or export actions. T
 | `cycle list` / `cycle create --start --end [--name --color --icon]` | List or create cycles. | `taskapp cycle create --start 2026-12-01 --end 2026-12-14` |
 | `label list` / `label create <name> <color> [--icon]` | List or create labels. | `taskapp label create bug red` |
 | `comment add <key> <body>` | Comment on an issue. | `taskapp comment add ABC-1 "Looks good"` |
+| `comment list <key>` | An issue's comments, oldest first: who (You, AI or the agent's name), local time, text. `--json` gives id, author, agent, created_at, body. | `taskapp comment list ABC-1` |
 | `relation add <from> <kind> <to>` / `relation remove ...` | Kind: an id or name (blocks, related, duplicate, follows, caused_by, part_of, or a custom one). | `taskapp relation add ABC-1 blocks ABC-2` |
 | `pin list` / `pin add <kind> <target> [--title]` / `pin remove <id>` | Kinds: issue, project, view, cycle, note, url. | `taskapp pin add issue ABC-1` |
 | `attachment path <id>` | Absolute path of a pasted image's file. | `taskapp attachment path 3` |
@@ -1290,6 +1291,7 @@ is an error listing the close ones. An issue key with another prefix than the wo
 | `link_event` | Link an event to an issue. `id` (event), `key` (issue). |
 | `bulk_update` | Many patches. `items` = list of `{key, patch}`; over 10 snapshots first; an unknown key applies nothing. |
 | `add_comment` | `key`, `body`, `created_at`. |
+| `list_comments` | An issue's comments, oldest first, with `author` and `agent`. `key`. |
 | `add_relation` / `remove_relation` | `from_key`, `to_key`, `kind` (an id or name, as in the CLI). |
 | `set_points` | `key`, `points` (null clears). |
 | `get_history` | Change history. `key`. |

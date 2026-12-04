@@ -793,6 +793,8 @@ enum GroupCmd {
 
 #[derive(Subcommand)]
 enum CommentCmd {
+    /// An issue's comments, oldest first: who, local time and text.
+    List { key: String },
     Add {
         key: String,
         body: String,
@@ -904,16 +906,8 @@ async fn run(cli: Cli) -> Result<()> {
     let (db, dir) = open(cli.db).await?;
     // Same folder the MCP server and the app list and prune.
     // One invocation is one undoable step, labelled with the command line minus the global flags.
-    let mut args = std::env::args().skip(1);
-    let mut words = Vec::new();
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "--db" | "--agent" => drop(args.next()),
-            "--json" => {}
-            a if a.starts_with("--agent=") => {}
-            _ => words.push(a),
-        }
-    }
+    let words = command_words();
+    let cmd_is_comment_list = matches!(cli.cmd, Cmd::Comment(CommentCmd::List { .. }));
     let list = matches!(cli.cmd, Cmd::Decision(decision::DecisionCmd::List { .. }));
     let search = matches!(cli.cmd, Cmd::Issue(IssueCmd::Search { .. })) && !cli.json;
     let label = match &cli.cmd {
@@ -928,8 +922,24 @@ async fn run(cli: Cli) -> Result<()> {
     }
     let value = recorded(&label, &db, &dir, cli.cmd).await?;
     let value = list::search_view(&db, value, search).await?;
+    let value = list::comment_table(&db, value, !cli.json && cmd_is_comment_list).await?;
     print_value(&view(value, list, cli.json), cli.json);
     Ok(())
+}
+
+/// The command line minus the global flags.
+fn command_words() -> Vec<String> {
+    let mut args = std::env::args().skip(1);
+    let mut words = Vec::new();
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--db" | "--agent" => drop(args.next()),
+            "--json" => {}
+            a if a.starts_with("--agent=") => {}
+            _ => words.push(a),
+        }
+    }
+    words
 }
 
 async fn open(path: Option<PathBuf>) -> Result<(Db, PathBuf)> {

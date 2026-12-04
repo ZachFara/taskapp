@@ -32,6 +32,33 @@ pub async fn list(db: &Db, issue: IssueId) -> Result<Vec<Comment>> {
         .collect())
 }
 
+/// An issue's comments, oldest first, each with who wrote it as Activity shows it: `author` is You, AI, Imported or
+/// Cairn, and `agent` is the AI's own name when it gave one. Taken from the comment's first recorded change.
+///
+/// # Errors
+///
+/// Fails on a database error.
+pub async fn list_with_authors(db: &Db, issue: IssueId) -> Result<Vec<serde_json::Value>> {
+    let mut out = Vec::new();
+    for c in list(db, issue).await? {
+        let first = history::list_for(db, "comment", &c.id.0.to_string())
+            .await?
+            .into_iter()
+            .next();
+        let author = match first.as_ref().map(|f| f.source) {
+            Some(ChangeSource::Cli | ChangeSource::Agent) => "AI",
+            Some(ChangeSource::RemindersImport | ChangeSource::Migration) => "Imported",
+            Some(ChangeSource::System) => "Cairn",
+            _ => "You",
+        };
+        let mut row = json!(c);
+        row["author"] = json!(author);
+        row["agent"] = json!(first.and_then(|f| f.agent));
+        out.push(row);
+    }
+    Ok(out)
+}
+
 /// `created_at` defaults to now; a migration passes the original time.
 ///
 /// # Errors
