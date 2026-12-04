@@ -368,6 +368,8 @@
   .item:hover { background: var(--frame-inset); }
   .item.on { background: var(--frame-raised); font-weight: 600; }
   .item.on :global(svg) { color: var(--frame-ink); }
+  /* A pinned view, project or cycle keeps its own colour, which the two rules above would paint over. */
+  .item :global(.entity svg), .item.on :global(.entity svg) { color: inherit; }
   .st { margin-left: auto; display: inline-flex; }
   .n { margin-left: auto; font-style: normal; font-size: var(--fs-xs); font-weight: 600; padding: 0 var(--s-3); border-radius: var(--r-round); background: var(--frame-inset); color: var(--frame-muted); }
   .n[data-urgent] { background: var(--c-red); color: var(--accent-ink); }
