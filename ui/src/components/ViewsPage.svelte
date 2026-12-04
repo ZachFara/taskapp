@@ -12,7 +12,7 @@
   import EntityIcon from '../ui/EntityIcon.svelte';
   import ListRow from '../ui/ListRow.svelte';
   import RowActions from '../ui/RowActions.svelte';
-  import { rowActs, rowUi } from '../lib/rowUi.svelte';
+  import { rowActs, rowUi, runRow } from '../lib/rowUi.svelte';
   import { patch } from '../lib/rowActions';
   import IconColorPicker from './pickers/IconColorPicker.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -38,6 +38,7 @@
   const tree = $derived(buildRows('view', folders, places, shown, { placed: true, hideEmpty: show !== 'all' }));
   const firstLoose = $derived(tree.findIndex((r) => r.type === 'item' && r.depth === 0));
   let pinned = $state<Set<string>>(new Set());
+  let pinnedFolders = $state<Set<number>>(new Set());
   let loaded = $state(false);
   let creating = $state(false);
   let newEntity = $state<ViewEntity>('issue');
@@ -59,6 +60,7 @@
     folders = fs;
     places = pl;
     pinned = new Set(pins.map((p) => p.route));
+    pinnedFolders = new Set(pins.filter((p) => p.pin.kind === 'Folder').map((p) => Number(p.pin.target)));
     loaded = true;
     [tpls, defaultId] = await Promise.all([templates().list(), defaultTemplateId()]);
   }
@@ -123,6 +125,7 @@
 
 <PageHeader title="Views" icon="icon:layers">
   {#snippet actions()}
+    <Button icon="folder" onclick={() => runRow('folder.new', { section: 'view' })}>New folder</Button>
     <Button variant="primary" icon="plus" onclick={() => ((newEntity = 'issue'), (creating = true))}>New view</Button>
   {/snippet}
 </PageHeader>
@@ -136,7 +139,11 @@
     <Tabs bind:value={show} label="Show" segmented tabs={[{ id: 'all', label: 'All views' }, { id: 'issues', label: 'Issue views' }, { id: 'projects', label: 'Project views' }]} />
     {#each tree as r, i (r.type === 'folder' ? `f${r.folder.id}` : `v${r.item.id}`)}
       {#if r.type === 'folder'}
-        <h2 class="section" data-folder-id={r.folder.id} style:margin-left={`calc(${r.depth} * var(--s-8))`}>{r.folder.name}</h2>
+        <div class="section folder" role="heading" aria-level="2" data-folder-id={r.folder.id} style:margin-left={`calc(${r.depth} * var(--s-8))`}>
+          <RowActions label={r.folder.name} actions={rowActs({ kind: 'folder', id: r.folder.id, name: r.folder.name }, pinnedFolders.has(r.folder.id))}>
+            <span class="grow">{r.folder.name}</span>
+          </RowActions>
+        </div>
       {:else}
         {#if folders.length && i === firstLoose}<h2 class="section">No folder</h2>{/if}
         <ul class="rows" style:margin-left={`calc(${r.depth} * var(--s-8))`}>{@render viewRow(r.item)}</ul>
@@ -198,9 +205,10 @@
   .row { display: flex; align-items: center; gap: var(--s-3); padding-right: var(--s-4); border-bottom: 1px solid var(--border); }
   .name { font-weight: 600; margin-right: auto; }
   .tools { display: flex; gap: var(--s-1); opacity: 0; transition: opacity var(--dur-1) var(--ease); }
-  .row:hover .tools, .row:focus-within .tools { opacity: 1; }
+  .row:hover .tools, .row:has(:focus-visible) .tools { opacity: 1; }
   .trow { flex: 1; display: flex; align-items: center; gap: var(--s-5); height: var(--row-h); padding: 0 var(--s-7); }
   .section { font-size: var(--fs-13); font-weight: 600; margin: var(--s-7) 0 var(--s-3); color: var(--muted); }
+  .folder { margin-bottom: 0; }
   .hint { color: var(--muted); margin: 0 0 var(--s-4); }
   .form { display: grid; gap: var(--s-4); }
 </style>

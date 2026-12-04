@@ -13,6 +13,7 @@
   import MenuItem from './MenuItem.svelte';
   import { zoomAnchor } from './anchor';
 
+  // Focus alone does not keep the button: after a menu closes focus returns to it, and WebKit then left it stuck visible.
   // One "…" button at the row's right end, shown while the row is hovered or has focus. It opens the same actions menu
   // as right-click, Shift+F10 and the menu key. The name keeps the rest of the row, so a click on it opens the view.
   // `button={false}` (the sidebar) shows no button at all: the row only highlights, and the menu is on right-click.
@@ -67,5 +68,5 @@
   .rowactions > :global(.grow) { flex: 1; min-width: 0; }
   .acts { flex: none; display: flex; opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease); }
   .rowactions:hover .acts,
-  .rowactions:focus-within .acts { opacity: 1; pointer-events: auto; }
+  .rowactions:has(:focus-visible) .acts { opacity: 1; pointer-events: auto; }
 </style>
