@@ -374,7 +374,7 @@ describe('walk project', { timeout: 25_000 }, () => {
   it('MIT-79 a Select opens from its centre as well as its arrow', async () => {
     await open();
     await page.goto(base + '/settings/calendar');
-    await page.getByRole('button', { name: 'Connect Google Calendar' }).click();
+    // The mock is signed in, so the picker is filled without asking to connect.
     const trigger = page.getByRole('combobox', { name: 'Calendar' });
     await pw(trigger).toBeVisible();
     const box = await trigger.boundingBox();
