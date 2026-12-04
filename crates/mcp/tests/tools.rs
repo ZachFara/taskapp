@@ -176,8 +176,8 @@ fn make_issues(n: usize) -> Vec<(&'static str, Value)> {
         .collect()
 }
 
-#[test]
-fn every_tool_listed() {
+/// The `tools` array of a `tools/list` reply.
+fn listed_tools() -> Vec<Value> {
     let (_d, db) = tmp();
     let mut child = Command::new(env!("CARGO_BIN_EXE_taskapp-mcp"))
         .arg("--db")
@@ -206,9 +206,13 @@ fn every_tool_listed() {
         .map(|l| serde_json::from_str::<Value>(l).expect("json"))
         .find(|v| v["id"] == json!(1))
         .expect("tools reply");
-    let mut names: Vec<&str> = listed["result"]["tools"]
-        .as_array()
-        .expect("tools")
+    listed["result"]["tools"].as_array().expect("tools").clone()
+}
+
+#[test]
+fn every_tool_listed() {
+    let tools = listed_tools();
+    let mut names: Vec<&str> = tools
         .iter()
         .map(|t| t["name"].as_str().expect("name"))
         .collect();
@@ -216,6 +220,74 @@ fn every_tool_listed() {
     let mut want = TOOL_NAMES.to_vec();
     want.sort_unstable();
     assert_eq!(names, want);
+}
+
+/// MIT-824: a client that reads the schema must see each argument's type, or it sends everything as a string.
+#[test]
+fn every_tool_with_arguments_has_typed_properties() {
+    for t in listed_tools() {
+        let name = t["name"].as_str().expect("name");
+        let props = t["inputSchema"]["properties"].as_object().expect(name);
+        // A tool whose description names no `Args` takes none.
+        let takes_args = t["description"]
+            .as_str()
+            .is_some_and(|d| d.contains("Args"));
+        assert_eq!(!props.is_empty(), takes_args, "{name}: {props:?}");
+        for (k, v) in props {
+            assert!(
+                v.get("type").is_some() || v.get("anyOf").is_some(),
+                "{name}.{k}: {v}"
+            );
+        }
+        for r in t["inputSchema"]["required"].as_array().expect("required") {
+            assert!(
+                props.contains_key(r.as_str().expect("str")),
+                "{name}: required {r} has no property"
+            );
+        }
+    }
+}
+
+/// MIT-824: the calls of a client that has no schema, so every value is a string.
+#[test]
+fn string_typed_arguments_are_accepted() {
+    let (_d, db) = tmp();
+    let def = serde_json::to_string(&taskapp_core::ViewDef::default()).expect("def");
+    let r = session(
+        &db,
+        &[
+            ("create_project", json!({"slug": "cairn", "name": "Cairn"})),
+            ("create_label", json!({"name": "By AI", "color": "#888888"})),
+            (
+                "create_issue",
+                json!({"title": "a", "project_id": "Cairn", "label_ids": "[\"By AI\"]", "priority": "2"}),
+            ),
+            ("search_issues", json!({"text": "a", "limit": "100"})),
+            (
+                "list_issues",
+                json!({"project": "Cairn", "label": "By AI", "limit": "100"}),
+            ),
+            ("query_view", json!({"def": def})),
+            ("set_points", json!({"key": "ABC-1", "points": "3"})),
+            (
+                "update_issue",
+                json!({"key": "ABC-1", "patch": "{\"priority\":3}"}),
+            ),
+        ],
+    );
+    for (i, x) in r.iter().enumerate() {
+        assert!(x.is_ok(), "call {i}: {x:?}");
+    }
+    let made = r[2].as_ref().expect("create");
+    assert_eq!(
+        (made["priority"].as_i64(), made["project_id"].as_i64()),
+        (Some(2), Some(1))
+    );
+    assert_eq!(made["label_ids"], json!([1]));
+    assert_eq!(
+        r[4].as_ref().expect("list").as_array().map(Vec::len),
+        Some(1)
+    );
 }
 
 #[test]

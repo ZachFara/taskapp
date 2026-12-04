@@ -5,6 +5,7 @@ mod find;
 mod names;
 mod planning;
 mod reach;
+mod schema;
 mod tools;
 
 use std::path::PathBuf;
