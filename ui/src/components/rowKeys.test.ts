@@ -1,6 +1,7 @@
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { type Component, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setApi } from '../lib/api';
+import type { ViewDef } from '../lib/bindings';
 import { createMockApi, fixtures } from '../lib/api.mock';
 import { demoSince } from '../lib/api.mock.since';
 import { addDays } from '../lib/gantt';
@@ -26,10 +27,11 @@ const settle = async () => {
   for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 0));
   await tick();
 };
-const noView = { filter: null, sorts: [], group_by: null, layout: 'List', columns: [], include_archived: false } as const;
+const noView: ViewDef = { filter: null, sorts: [], group_by: null, layout: 'List', columns: [], include_archived: false };
 const today = new Date().toLocaleDateString('sv');
 
-async function show(page: Parameters<typeof mount>[0], api = createMockApi(fixtures), marker: string | null = '[aria-current="true"]') {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any page component
+async function show(page: Component<any>, api = createMockApi(fixtures), marker: string | null = '[aria-current="true"]') {
   setApi(api);
   app = mount(page, { target: document.body });
   await settle();

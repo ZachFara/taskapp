@@ -201,7 +201,8 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     const src = undo ? 'Undo' : 'Redo';
     for (const r of undo ? [...st.rows].reverse() : st.rows) {
       const id = Number(r.entity_id);
-      if (r.field === 'title' && r.old_value === null) continue;
+      // Relation edits come back through their row snapshots, which log as rows, not on the issue (core: undo::apply).
+      if ((r.field === 'title' && r.old_value === null) || r.field === 'relation') continue;
       if (r.field === 'key') rec(id, 'archived_at', undo ? null : now(), undo ? now() : null, src);
       else if (r.field.startsWith('properties.')) rec(id, 'properties', getIssue(id).properties, getIssue(id).properties, src);
       else rec(id, r.field, undo ? r.new_value : r.old_value, undo ? r.old_value : r.new_value, src);
@@ -241,7 +242,13 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
     if (!valid) fail('Invalid', `pin target ${JSON.stringify(target)} for ${kind.toLowerCase()}`);
   };
   const next = (rows: { id: number }[]) => Math.max(0, ...rows.map((r) => r.id)) + 1;
-  // The real seed adds these through the core, which records them.
+  // The real seed creates each issue through the core, which records these steps, then adds the relations.
+  // Only for the shared fixtures: a test's own seed brings the history it means to test.
+  const at = now();
+  if (seed === fixtures) changes.unshift(...s.issues.flatMap((i) =>
+    ([['title', i.title], ['project_id', i.project_id], ['milestone_id', i.milestone_id], ['cycle_id', i.cycle_id], ...i.label_ids.map((l) => ['label', l]), ['key', i.key]] as [string, Value][])
+      .filter(([, v]) => v !== null)
+      .map(([field, value], n): Change => ({ id: -(i.id * 100 - n), at, source: 'Ui', entity: 'issue', entity_id: String(i.id), field, old_value: null, new_value: value, agent: null }))));
   for (const r of relations) rec(r.from, 'relation', null, r);
   const find = <T extends { id: number }>(rows: T[], id: number, what: string) =>
     rows.find((r) => r.id === id) ?? fail('NotFound', `${what} ${id}`);
@@ -1510,7 +1517,9 @@ export function createMockApi(seed: MockSeed = fixtures, tz = Intl.DateTimeForma
         }
         workspace = { setup_done: true, name: name.trim(), key, timezone: timezone ?? workspace.timezone };
         settings.set('issue_prefix', key);
-        for (const i of s.issues) i.key = `${key}-${i.id}`;
+        // Rewriting the keys is a write to every issue, so it bumps updated_at (core: migration 0035's trigger).
+        const at = now();
+        for (const i of s.issues) [i.key, i.updated_at] = [`${key}-${i.id}`, at];
         return { ...workspace };
       },
     },

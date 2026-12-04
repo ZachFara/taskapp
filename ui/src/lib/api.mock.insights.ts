@@ -36,11 +36,13 @@ export function timelines(issues: Issue[], changes: Change[], statuses: Status[]
   const cat = (id: number): Cat => statuses.find((s) => s.id === id)?.category ?? 'Backlog';
   const field = { points: 'points', time: 'estimate_minutes', count: '' }[measure];
   const mine = changes
-    .filter((c) => c.entity === 'issue' && (c.field === 'status_id' || c.field === 'cycle_id' || c.field === field))
+    .filter((c) => c.entity === 'issue' && (c.field === 'status_id' || c.field === 'cycle_id' || c.field === 'key' || c.field === field))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id - b.id);
   return issues.map((i) => {
     const of = (f: string) => mine.filter((c) => c.entity_id === String(i.id) && c.field === f);
-    const [status, value, moves] = [of('status_id'), of(field), of('cycle_id')];
+    // Creation records its rows (the key last) first: they are the starting state, not a move (core: insights::timeline_of).
+    const made = of('key')[0]?.id ?? -Infinity;
+    const [status, value, moves] = [of('status_id'), of(field), of('cycle_id').filter((c) => c.id > made)];
     const inCycle = (v: unknown) => !cycle || v === cycle.id;
     const cats: [string, Cat][] = status.flatMap((c) => (typeof c.new_value === 'number' ? [[key(c.at), cat(c.new_value)] as [string, Cat]] : []));
     const cat0 = cat(typeof status[0]?.old_value === 'number' ? status[0].old_value : i.status_id);

@@ -75,8 +75,8 @@ describe('the Today page', () => {
 
   it('keeps For AI work out of your next actions and shows it read-only on the right', async () => {
     await page(async (api) => {
-      const next = await api.statuses.create('Next', 'Unstarted', 'blue');
-      const ai = await api.labels.create('For AI', 'green');
+      const next = await api.statuses.create('Next', 'Unstarted', 'blue', null);
+      const ai = await api.labels.create('For AI', 'green', null);
       await api.issues.create({ title: 'Mine to do', status_id: next.id });
       await api.issues.create({ title: 'Agent work', status_id: next.id, label_ids: [ai.id] });
     });
@@ -89,7 +89,7 @@ describe('the Today page', () => {
 
   it('an empty Next offers the oldest Backlog issues to pick from', async () => {
     const api = await page(async (api) => {
-      await api.statuses.create('Next', 'Unstarted', 'blue');
+      await api.statuses.create('Next', 'Unstarted', 'blue', null);
       await api.issues.create({ title: 'Old idea', status_id: 1 });
     });
     const card = section('Your next actions')!;
@@ -116,7 +116,7 @@ describe('the Today page', () => {
 
   it('counts the Inbox the way Process does: For AI items are not yours to process', async () => {
     await page(async (api) => {
-      const ai = await api.labels.create('For AI', 'green');
+      const ai = await api.labels.create('For AI', 'green', null);
       await api.issues.create({ title: 'Captured', status_id: 1 });
       await api.issues.create({ title: 'Agent work', status_id: 1, label_ids: [ai.id] });
     });
