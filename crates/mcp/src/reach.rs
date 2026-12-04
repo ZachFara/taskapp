@@ -51,7 +51,7 @@ pub fn guide() -> Value {
         "labels": "Every issue you file gets the label By AI. Work meant for AI to do also gets For AI.",
         "statuses": "Inbox: untriaged. Next: ready to do. Someday: parked. Consideration: ideas the owner is weighing. Delegated: waiting on someone else. Reminder: day-specific. Done, Canceled and Duplicate are finished.",
         "before_filing": "Call similar_issues with the title (and project) first. If an open issue matches, update or comment on it instead of filing a duplicate.",
-        "finding": "list_issues filters by project, status, not_status, open, priority and label; search_issues is full text; get_issue reads one issue with its comments.",
+        "finding": "list_issues filters by project, status, not_status, open, priority and label; search_issues is full text; get_issue reads one issue with its comments; list_comments reads just the comments, with who wrote each.",
         "keys": "Issue keys use the workspace prefix (workspace_status shows it), such as MIT-123; another prefix is an error.",
         "priorities": "1 Urgent, 2 High, 3 Medium, 4 Low, 0 None.",
         "undo": "Each tool call is one undoable step; undo reverses the newest AI step (yours, another agent's or the CLI's), never the owner's work in the app.",

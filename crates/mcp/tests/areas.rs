@@ -92,6 +92,7 @@ fn everyday_tools_take_names_and_each_write_undoes() {
     assert_eq!(ok(&r, 9)["project_id"], ok(&r, 0)["id"]);
     assert_eq!(ok(&r, 10)["label_ids"], json!([ok(&r, 1)["id"]]));
     assert_eq!(ok(&r, 16)[0]["body"], "second");
+    assert_eq!(ok(&r, 16)[0]["author"], "AI");
     assert!(ok(&r, 17)["id"].is_number() && ok(&r, 18)["ok"] == true);
 }
 

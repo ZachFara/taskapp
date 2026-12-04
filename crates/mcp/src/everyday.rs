@@ -113,7 +113,11 @@ pub const TOOLS: &[Row] = &[
         "Write a cycle's retrospective (`taskapp cycle set`). Args: cycle (name or id), goal, goal_met (yes or no), rating (1 to 5), notes.",
         &["cycle"],
     ),
-    t("list_comments", "An issue's comments. Args: key.", &["key"]),
+    t(
+        "list_comments",
+        "An issue's comments, oldest first, each with author (You, AI, Imported) and agent name (`taskapp comment list`). Args: key.",
+        &["key"],
+    ),
     t(
         "edit_comment",
         "Change a comment's text. Args: comment_id, body.",
@@ -329,7 +333,9 @@ async fn issue_extras(s: &Server, name: &str, a: &Value) -> Res<Value> {
             ok(&done.map_err(|e| ce(&e))?)
         }
         "list_links" => ok(&links::list(db, issue.id).await.map_err(|e| ce(&e))?),
-        "list_comments" => ok(&comments::list(db, issue.id).await.map_err(|e| ce(&e))?),
+        "list_comments" => ok(&comments::list_with_authors(db, issue.id)
+            .await
+            .map_err(|e| ce(&e))?),
         _ => {
             if !flag(a, "yes") {
                 return Err(format!(

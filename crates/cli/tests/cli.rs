@@ -439,6 +439,54 @@ fn comment_add_accepts_created_at_and_migration() {
 }
 
 #[test]
+fn comment_list_is_oldest_first_with_author_and_local_time() {
+    let (_d, db) = fresh();
+    run(&db, &["add", "Parent"]);
+    run(
+        &db,
+        &[
+            "--agent",
+            "Curia",
+            "comment",
+            "add",
+            "ABC-1",
+            "second",
+            "--created-at",
+            "2023-05-06T07:08:09Z",
+        ],
+    );
+    run(
+        &db,
+        &[
+            "comment",
+            "add",
+            "ABC-1",
+            "first",
+            "--created-at",
+            "2023-05-05T07:08:09Z",
+        ],
+    );
+    let rows = run_json(&db, &["comment", "list", "ABC-1"]);
+    let bodies: Vec<_> = rows
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|r| r["body"].clone())
+        .collect();
+    assert_eq!(bodies, ["first", "second"]);
+    assert_eq!(rows[0]["author"], "AI");
+    assert_eq!(rows[1]["agent"], "Curia");
+    assert!(rows[0]["id"].is_number() && rows[0]["created_at"].is_string());
+    let text =
+        String::from_utf8_lossy(&run(&db, &["comment", "list", "ABC-1"]).stdout).into_owned();
+    assert!(
+        text.contains("Curia") && text.contains("2023-05-06 07:08") && text.contains("first"),
+        "{text}"
+    );
+    assert_eq!(run_json(&db, &["issue", "get", "ABC-1"])["comments"], 2);
+}
+
+#[test]
 fn import_csv_shows_plan_then_applies() {
     let (dir, db) = fresh();
     let file = dir.path().join("in.csv");

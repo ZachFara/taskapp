@@ -80,6 +80,36 @@ pub async fn search_view(db: &Db, found: Value, table: bool) -> Result<Value> {
         .collect())
 }
 
+/// `comment list` table: who, local time in the workspace zone, text. `--json` keeps the full rows.
+pub async fn comment_table(db: &Db, rows: Value, table: bool) -> Result<Value> {
+    if !table {
+        return Ok(rows);
+    }
+    let tz: String = taskapp_core::settings::get(db, "timezone")
+        .await?
+        .unwrap_or_else(|| "UTC".into());
+    let zone: chrono_tz::Tz = tz
+        .parse()
+        .map_err(|_| Error::Invalid(format!("unknown time zone {tz}")))?;
+    let at = |r: &Value| {
+        r["created_at"]
+            .as_str()
+            .and_then(|t| t.parse::<chrono::DateTime<chrono::Utc>>().ok())
+            .map(|t| t.with_timezone(&zone).format("%Y-%m-%d %H:%M").to_string())
+    };
+    Ok(rows
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| {
+            let who = r["agent"]
+                .as_str()
+                .unwrap_or_else(|| r["author"].as_str().unwrap_or(""));
+            json!({ "who": who, "when": at(r), "comment": r["body"] })
+        })
+        .collect())
+}
+
 /// `issue get`: the raw issue plus names; ids and numeric priority stay.
 pub async fn get(db: &Db, key: &str) -> Result<Value> {
     let issue = issues::get_by_key(db, key).await?;
@@ -91,6 +121,7 @@ pub async fn get(db: &Db, key: &str) -> Result<Value> {
     out["priority_name"] = json!(priority_name(issue.priority));
     let (done, total) = taskapp_core::checklist::counts(&issue.description);
     out["checklist"] = json!({ "done": done, "total": total });
+    out["comments"] = json!(taskapp_core::comments::list(db, issue.id).await?.len());
     if let Some(rule) = issue
         .repeat
         .as_deref()

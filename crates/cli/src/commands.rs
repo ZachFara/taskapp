@@ -1095,12 +1095,18 @@ async fn import(db: &Db, cmd: ImportCmd) -> Result<Value> {
 }
 
 async fn comment(db: &Db, cmd: CommentCmd) -> Result<Value> {
-    let CommentCmd::Add {
-        key,
-        body,
-        created_at,
-        migration,
-    } = cmd;
+    let (key, body, created_at, migration) = match cmd {
+        CommentCmd::List { key } => {
+            let id = issue_id(db, &key).await?;
+            return Ok(Value::Array(comments::list_with_authors(db, id).await?));
+        }
+        CommentCmd::Add {
+            key,
+            body,
+            created_at,
+            migration,
+        } => (key, body, created_at, migration),
+    };
     let id = issue_id(db, &key).await?;
     let at = created_at.as_deref().map(timestamp).transpose()?;
     val(comments::add_comment(db, id, &body, at, source(migration)).await?)
